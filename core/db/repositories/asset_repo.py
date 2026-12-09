@@ -32,6 +32,9 @@ class AssetRepository:
             authorization_review_date=m.authorization_review_date,
             tags=m.tags,
             status=m.status,
+            wp_version=getattr(m, "wp_version", None),
+            detected_themes=getattr(m, "detected_themes", None) or "",
+            detected_plugins=getattr(m, "detected_plugins", None) or "",
             created_at=m.created_at,
             updated_at=m.updated_at,
         )
@@ -134,6 +137,9 @@ class AssetRepository:
             tags=asset.tags,
             status=asset.status,
             business_unit_id=getattr(asset, "business_unit_id", None),
+            wp_version=getattr(asset, "wp_version", None),
+            detected_themes=getattr(asset, "detected_themes", "") or "",
+            detected_plugins=getattr(asset, "detected_plugins", "") or "",
             created_at=asset.created_at,
             updated_at=asset.updated_at,
         )
@@ -159,6 +165,12 @@ class AssetRepository:
             model.tags = asset.tags
             model.status = asset.status
             model.business_unit_id = getattr(asset, "business_unit_id", None)
+            if getattr(asset, "wp_version", None) is not None:
+                model.wp_version = asset.wp_version
+            if getattr(asset, "detected_themes", None):
+                model.detected_themes = asset.detected_themes
+            if getattr(asset, "detected_plugins", None):
+                model.detected_plugins = asset.detected_plugins
             model.updated_at = asset.updated_at or datetime.now(timezone.utc).isoformat()
             self.session.flush()
             return self._asset_to_domain(model)

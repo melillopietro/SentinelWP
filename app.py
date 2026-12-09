@@ -1051,12 +1051,15 @@ def assets():
     drill_name = request.args.get("name", "").strip()
     drill_type = request.args.get("component_type", "").strip()
     drill_version = request.args.get("version", "").strip()
-    if active_tab == "technologies":
-        try:
-            technology_catalog = repository.aggregate_technology_catalog(
-                tenant_id,
-                technology_type=tech_type_filter or None,
-            )
+    technology_count = 0
+    try:
+        full_catalog = repository.aggregate_technology_catalog(tenant_id)
+        technology_count = len(full_catalog)
+        if active_tab == "technologies":
+            if tech_type_filter:
+                technology_catalog = [t for t in full_catalog if t.technology_type == tech_type_filter]
+            else:
+                technology_catalog = list(full_catalog)
             if tech_q:
                 technology_catalog = [
                     t
@@ -1076,10 +1079,10 @@ def assets():
                     tenant_id,
                     technology_type=drill_type,
                     name=drill_name,
-                    version=drill_version if drill_version != "" else None,
+                    version=drill_version or None,
                 )
-        except Exception:
-            pass
+    except Exception:
+        logger.exception("Technology inventory view failed for tenant %s", tenant_id)
 
     return render_template(
         "assets.html",
@@ -1090,6 +1093,7 @@ def assets():
         open_dq_issues=open_dq_issues,
         resolved_dq_issues=resolved_dq_issues,
         technology_catalog=technology_catalog,
+        technology_count=technology_count,
         technology_assets=technology_assets,
         technology_drill=technology_drill,
         tech_type_filter=tech_type_filter,

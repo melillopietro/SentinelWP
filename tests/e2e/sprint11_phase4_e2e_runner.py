@@ -122,7 +122,7 @@ def step_2_migration_acceptance():
     
     # 1. Verify Alembic Version
     current_rev = run_psql("SELECT version_num FROM alembic_version;")
-    record_check("Migration", "Alembic Version Parity", current_rev == "009_sprint11_schema_parity", f"Revision: {current_rev}")
+    record_check("Migration", "Alembic Version Parity", current_rev == "010_technology_inventory_canonical", f"Revision: {current_rev}")
 
     # 2. Table count in PostgreSQL
     tbl_count = int(run_psql("SELECT count(*) FROM information_schema.tables WHERE table_schema='public';"))

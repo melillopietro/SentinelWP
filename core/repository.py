@@ -872,6 +872,18 @@ def init_db(force: bool = False):
     """)
     conn.commit()
 
+    # Canonical technology inventory: collapse legacy duplicate rows (pre-v5.0.1
+    # every scan inserted a new row) and enforce one row per component per asset.
+    try:
+        _dedupe_technology_observations_sqlite(conn)
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_tech_obs_identity "
+            "ON technology_observations(tenant_id, asset_id, technology_type, name)"
+        )
+        conn.commit()
+    except sqlite3.Error as exc:
+        logger.warning("Technology inventory dedupe/unique index skipped: %s", exc)
+
     # Seed Default Workspace (Tenant)
     now_iso = datetime.now(timezone.utc).isoformat()
     conn.execute(
@@ -4881,71 +4893,173 @@ def get_outbox_event_by_key(event_key: str, tenant_id: Optional[str] = None) -> 
 
 
 # --- Technology Inventory ---
+def _is_blank_version(version: Optional[str]) -> bool:
+    return version is None or str(version).strip() == ""
+
+
+def merge_technology_observation_fields(
+    existing_version: Optional[str],
+    existing_confidence: Optional[str],
+    existing_source: Optional[str],
+    new_version: Optional[str],
+    new_confidence: Optional[str],
+    new_source: Optional[str],
+) -> tuple:
+    """
+    Decide which (version, confidence, source) to persist on rescan.
+
+    A rescan that cannot determine the version (passive profile, WAF, hidden
+    readme) must not erase a version previously confirmed for the same
+    component: the last known version and its provenance are retained.
+    """
+    if _is_blank_version(new_version) and not _is_blank_version(existing_version):
+        return existing_version, existing_confidence, existing_source
+    return (None if _is_blank_version(new_version) else new_version), new_confidence, new_source
+
+
+def _dedupe_technology_observations_sqlite(conn) -> int:
+    """Collapse duplicate (tenant, asset, type, name) rows into one canonical row."""
+    groups = conn.execute(
+        """
+        SELECT tenant_id, asset_id, technology_type, name
+        FROM technology_observations
+        GROUP BY tenant_id, asset_id, technology_type, name
+        HAVING COUNT(*) > 1
+        """
+    ).fetchall()
+    removed = 0
+    for g in groups:
+        rows = conn.execute(
+            """
+            SELECT * FROM technology_observations
+            WHERE tenant_id = ? AND asset_id = ? AND technology_type = ? AND name = ?
+            ORDER BY last_seen DESC, rowid DESC
+            """,
+            (g["tenant_id"], g["asset_id"], g["technology_type"], g["name"]),
+        ).fetchall()
+        keeper = rows[0]
+        version, confidence, source = keeper["version"], keeper["confidence"], keeper["source"]
+        if _is_blank_version(version):
+            for r in rows[1:]:
+                if not _is_blank_version(r["version"]):
+                    version, confidence, source = r["version"], r["confidence"], r["source"]
+                    break
+        first_seen_values = [r["first_seen"] for r in rows if r["first_seen"]]
+        first_seen = min(first_seen_values) if first_seen_values else keeper["first_seen"]
+        conn.execute(
+            "UPDATE technology_observations SET version = ?, confidence = ?, source = ?, first_seen = ? WHERE id = ?",
+            (version, confidence, source, first_seen, keeper["id"]),
+        )
+        stale_ids = [r["id"] for r in rows[1:]]
+        conn.executemany("DELETE FROM technology_observations WHERE id = ?", [(i,) for i in stale_ids])
+        removed += len(stale_ids)
+    if removed:
+        logger.info("Technology inventory: collapsed %d duplicate observation row(s)", removed)
+    return removed
+
+
 @adapter_dispatch("save_technology_observation")
 def save_technology_observation(obs: TechnologyObservation) -> TechnologyObservation:
     conn = _get_conn()
     now_iso = datetime.now(timezone.utc).isoformat()
-    if not obs.updated_at:
-        obs.updated_at = now_iso
-    existing = conn.execute(
+    obs.updated_at = now_iso
+    if _is_blank_version(obs.version):
+        obs.version = None
+
+    def _existing_rows():
+        return conn.execute(
+            """
+            SELECT * FROM technology_observations
+            WHERE tenant_id = ? AND asset_id = ? AND technology_type = ? AND name = ?
+            ORDER BY last_seen DESC, rowid DESC
+            """,
+            (obs.tenant_id, obs.asset_id, obs.technology_type, obs.name),
+        ).fetchall()
+
+    rows = _existing_rows()
+    if not rows:
+        obs.created_at = obs.created_at or now_iso
+        obs.first_seen = obs.first_seen or now_iso
+        obs.last_seen = obs.last_seen or now_iso
+        try:
+            conn.execute(
+                """
+                INSERT INTO technology_observations (
+                    id, tenant_id, asset_id, technology_type, name, version,
+                    source, confidence, eol_status, first_seen, last_seen, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    obs.id, obs.tenant_id, obs.asset_id, obs.technology_type, obs.name,
+                    obs.version, obs.source, obs.confidence, obs.eol_status,
+                    obs.first_seen, obs.last_seen, obs.created_at, obs.updated_at,
+                ),
+            )
+            conn.commit()
+            return obs
+        except sqlite3.IntegrityError:
+            # Concurrent writer inserted the same component first: fall through to update.
+            conn.rollback()
+            rows = _existing_rows()
+            if not rows:
+                raise
+
+    if len(rows) > 1:
+        _dedupe_technology_observations_sqlite(conn)
+        rows = _existing_rows()
+    existing = rows[0]
+
+    version, confidence, source = merge_technology_observation_fields(
+        existing["version"], existing["confidence"], existing["source"],
+        obs.version, obs.confidence, obs.source,
+    )
+    obs.id = existing["id"]
+    obs.first_seen = existing["first_seen"] or obs.first_seen
+    obs.created_at = existing["created_at"] or obs.created_at
+    obs.version, obs.confidence, obs.source = version, confidence, source
+    obs.eol_status = obs.eol_status if obs.eol_status is not None else existing["eol_status"]
+    obs.last_seen = obs.last_seen or now_iso
+    conn.execute(
         """
-        SELECT id, first_seen FROM technology_observations
-        WHERE tenant_id = ? AND asset_id = ? AND name = ? AND technology_type = ?
+        UPDATE technology_observations SET
+            version = ?, source = ?, confidence = ?,
+            eol_status = ?, last_seen = ?, updated_at = ?
+        WHERE id = ?
         """,
-        (obs.tenant_id, obs.asset_id, obs.name, obs.technology_type),
-    ).fetchone()
-    if existing:
-        obs.id = existing["id"]
-        obs.first_seen = existing["first_seen"] or obs.first_seen
-        conn.execute(
-            """
-            UPDATE technology_observations SET
-                version = ?, source = ?, confidence = ?,
-                eol_status = ?, last_seen = ?, updated_at = ?
-            WHERE id = ?
-            """,
-            (
-                obs.version,
-                obs.source,
-                obs.confidence,
-                obs.eol_status,
-                obs.last_seen or now_iso,
-                now_iso,
-                obs.id,
-            ),
-        )
-    else:
-        if not obs.created_at:
-            obs.created_at = now_iso
-        if not obs.first_seen:
-            obs.first_seen = now_iso
-        if not obs.last_seen:
-            obs.last_seen = now_iso
-        conn.execute(
-            """
-            INSERT INTO technology_observations (
-                id, tenant_id, asset_id, technology_type, name, version,
-                source, confidence, eol_status, first_seen, last_seen, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                obs.id,
-                obs.tenant_id,
-                obs.asset_id,
-                obs.technology_type,
-                obs.name,
-                obs.version,
-                obs.source,
-                obs.confidence,
-                obs.eol_status,
-                obs.first_seen,
-                obs.last_seen,
-                obs.created_at,
-                obs.updated_at,
-            ),
-        )
+        (obs.version, obs.source, obs.confidence, obs.eol_status, obs.last_seen, now_iso, obs.id),
+    )
     conn.commit()
     return obs
+
+
+@adapter_dispatch("prune_technology_observations")
+def prune_technology_observations(
+    tenant_id: str,
+    asset_id: str,
+    *,
+    technology_type: str,
+    keep_names: List[str],
+    older_than_iso: str,
+) -> int:
+    """
+    Remove components of ``technology_type`` no longer observed on the asset:
+    rows whose name is not in ``keep_names`` and whose last_seen predates
+    ``older_than_iso``. The age guard tolerates passive scans that see fewer
+    components than safe-active ones.
+    """
+    conn = _get_conn()
+    query = """
+        DELETE FROM technology_observations
+        WHERE tenant_id = ? AND asset_id = ? AND technology_type = ? AND last_seen < ?
+    """
+    params: list = [tenant_id, asset_id, technology_type, older_than_iso]
+    keep = sorted(set(keep_names or []))
+    if keep:
+        query += f" AND name NOT IN ({', '.join('?' for _ in keep)})"
+        params.extend(keep)
+    cur = conn.execute(query, params)
+    conn.commit()
+    return cur.rowcount or 0
 
 
 def _technology_type_label(technology_type: str) -> str:

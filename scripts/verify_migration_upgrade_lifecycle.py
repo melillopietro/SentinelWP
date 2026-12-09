@@ -68,7 +68,7 @@ def main():
         )).scalar()
         print(f"    Fresh DB Alembic Version: {ver}")
         print(f"    Fresh DB Table Count: {tables}")
-        assert ver == "009_sprint11_schema_parity", f"Expected 009, got {ver}"
+        assert ver == "010_technology_inventory_canonical", f"Expected 010 (head), got {ver}"
         assert tables >= 46, f"Expected at least 46 tables, got {tables}"
     fresh_engine.dispose()
     print("    [PASS] Fresh installation verification passed.")
@@ -138,7 +138,7 @@ def main():
     # Verify post-upgrade counts and schema
     with upg_engine.connect() as conn:
         ver_009 = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
-        assert ver_009 == "009_sprint11_schema_parity", f"Expected 009, got {ver_009}"
+        assert ver_009 == "010_technology_inventory_canonical", f"Expected 010 (head), got {ver_009}"
         print(f"    Post-upgrade Alembic version: {ver_009}")
 
         c_tenants_post = conn.execute(text("SELECT count(*) FROM tenants")).scalar()

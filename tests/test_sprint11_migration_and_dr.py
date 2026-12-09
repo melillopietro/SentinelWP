@@ -109,7 +109,7 @@ class TestSprint11MigrationRunnerCLI:
             text=True,
         )
         if res.returncode == 1 and "Connection refused" in (res.stderr or ""):
-            self.skipTest("PostgreSQL not reachable for migration CLI integration")
+            pytest.skip("PostgreSQL not reachable for migration CLI integration")
         # At head after prior migrations: 0; pending prod upgrade without confirm: 2
         assert res.returncode in (0, 2)
 

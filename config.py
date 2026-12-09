@@ -235,6 +235,9 @@ VULN_INTEL_RETENTION_MONTHS = int(os.getenv("VULN_INTEL_RETENTION_MONTHS", "24")
 VULN_INTEL_STALE_AFTER_HOURS = float(os.getenv("VULN_INTEL_STALE_AFTER_HOURS", "0.5"))
 POPULAR_PLUGIN_MIN_ACTIVE_INSTALLS = int(os.getenv("POPULAR_PLUGIN_MIN_ACTIVE_INSTALLS", "100000"))
 PLUGIN_METADATA_CACHE_HOURS = int(os.getenv("PLUGIN_METADATA_CACHE_HOURS", "168"))
+# Plugins/themes not observed on an asset for this many days are pruned from the
+# technology inventory (age guard tolerates passive scans that see fewer components).
+TECH_INVENTORY_STALE_DAYS = int(os.getenv("TECH_INVENTORY_STALE_DAYS", "30"))
 # Off by default: live OSV HTTP calls make scan output depend on external network state.
 OSV_LIVE_ENRICHMENT_ENABLED = os.getenv("OSV_LIVE_ENRICHMENT_ENABLED", "false").lower() in (
     "true",

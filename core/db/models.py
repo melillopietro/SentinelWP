@@ -77,6 +77,10 @@ class AssetModel(Base):
     tags: Mapped[str] = mapped_column(String(512), default="", nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="active", nullable=False, index=True)
     business_unit_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    # Security posture summary (columns created by migration 006_sprint3_asset_monitoring)
+    wp_version: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    detected_themes: Mapped[Optional[str]] = mapped_column(Text, default="", nullable=True)
+    detected_plugins: Mapped[Optional[str]] = mapped_column(Text, default="", nullable=True)
     created_at: Mapped[str] = mapped_column(String(64), default=utcnow_str, nullable=False, index=True)
     updated_at: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
@@ -991,6 +995,7 @@ class TechnologyObservationModel(Base):
 
     __table_args__ = (
         Index("idx_tech_obs_asset_type", "asset_id", "technology_type"),
+        Index("uq_tech_obs_identity", "tenant_id", "asset_id", "technology_type", "name", unique=True),
     )
 
 

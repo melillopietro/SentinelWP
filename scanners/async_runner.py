@@ -1,6 +1,7 @@
 """
 Async Scan Runner with ThreadPoolExecutor and Live Progress tracking.
 """
+import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -9,6 +10,8 @@ from core.models import ScanResult, ScanStatus
 from core import repository
 from scanners.base import BaseScanner
 from scanners.orchestrator import SCAN_PROFILES
+
+logger = logging.getLogger("sentinelwp.async_runner")
 
 # Thread pool for asynchronous background scans (max 5 concurrent scans)
 _executor = ThreadPoolExecutor(max_workers=5)
@@ -139,7 +142,7 @@ def _execute_async_scan(scan_id: str, target_url: str, initiated_by: str, scan_m
                     wp_version_confidence=getattr(scan, "wordpress_version_confidence", None) or getattr(scan, "wp_version_confidence", None),
                 )
             except Exception:
-                pass
+                logger.exception("[%s] Technology inventory sync failed for asset %s", scan_id, scan.asset_id)
 
         try:
             from core.notifications import dispatch_scan_notifications

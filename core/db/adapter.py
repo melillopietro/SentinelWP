@@ -1408,21 +1408,51 @@ class PostgresqlOperationalAdapter(OperationalBackendAdapter):
             ]
 
     def save_technology_observation(self, obs: Any) -> Any:
-        with session_scope() as session:
-            stmt = select(TechnologyObservationModel).where(
-                TechnologyObservationModel.tenant_id == obs.tenant_id,
-                TechnologyObservationModel.asset_id == obs.asset_id,
-                TechnologyObservationModel.name == obs.name,
-                TechnologyObservationModel.technology_type == obs.technology_type,
+        from sqlalchemy.exc import IntegrityError
+        from core.repository import merge_technology_observation_fields
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        if obs.version is not None and str(obs.version).strip() == "":
+            obs.version = None
+
+        def _apply_update(session, models):
+            model = models[0]
+            # Collapse legacy duplicates, keeping the earliest first_seen and any known version.
+            for dup in models[1:]:
+                if dup.first_seen and (not model.first_seen or dup.first_seen < model.first_seen):
+                    model.first_seen = dup.first_seen
+                if not model.version and dup.version:
+                    model.version, model.confidence, model.source = dup.version, dup.confidence, dup.source
+                session.delete(dup)
+            version, confidence, source = merge_technology_observation_fields(
+                model.version, model.confidence, model.source,
+                obs.version, obs.confidence, obs.source,
             )
-            model = session.execute(stmt).scalar_one_or_none()
-            now_iso = datetime.now(timezone.utc).isoformat()
-            if model:
-                model.version = obs.version
-                model.source = obs.source
-                model.confidence = obs.confidence
-                model.last_seen = obs.last_seen or now_iso
-                model.updated_at = now_iso
+            model.version = version
+            model.confidence = confidence or model.confidence
+            model.source = source or model.source
+            if obs.eol_status is not None:
+                model.eol_status = obs.eol_status
+            model.last_seen = obs.last_seen or now_iso
+            model.updated_at = now_iso
+            return model
+
+        with session_scope() as session:
+            stmt = (
+                select(TechnologyObservationModel)
+                .where(
+                    TechnologyObservationModel.tenant_id == obs.tenant_id,
+                    TechnologyObservationModel.asset_id == obs.asset_id,
+                    TechnologyObservationModel.name == obs.name,
+                    TechnologyObservationModel.technology_type == obs.technology_type,
+                )
+                .order_by(TechnologyObservationModel.last_seen.desc())
+                .with_for_update()
+            )
+            models = session.execute(stmt).scalars().all()
+            if models:
+                model = _apply_update(session, models)
+                session.flush()
             else:
                 model = TechnologyObservationModel(
                     id=obs.id, tenant_id=obs.tenant_id, asset_id=obs.asset_id,
@@ -1430,11 +1460,51 @@ class PostgresqlOperationalAdapter(OperationalBackendAdapter):
                     version=obs.version, source=obs.source, confidence=obs.confidence,
                     eol_status=obs.eol_status, first_seen=obs.first_seen or now_iso,
                     last_seen=obs.last_seen or now_iso, created_at=obs.created_at or now_iso,
-                    updated_at=obs.updated_at or now_iso
+                    updated_at=now_iso,
                 )
-                session.add(model)
-            session.flush()
+                try:
+                    with session.begin_nested():
+                        session.add(model)
+                        session.flush()
+                except IntegrityError:
+                    # Concurrent writer inserted the same component first: re-fetch and update.
+                    models = session.execute(stmt).scalars().all()
+                    if not models:
+                        raise
+                    model = _apply_update(session, models)
+                    session.flush()
+            obs.id = model.id
+            obs.version = model.version
+            obs.confidence = model.confidence
+            obs.source = model.source
+            obs.eol_status = model.eol_status
+            obs.first_seen = model.first_seen
+            obs.last_seen = model.last_seen
+            obs.created_at = model.created_at
+            obs.updated_at = model.updated_at
             return obs
+
+    def prune_technology_observations(
+        self,
+        tenant_id: str,
+        asset_id: str,
+        *,
+        technology_type: str,
+        keep_names: List[str],
+        older_than_iso: str,
+    ) -> int:
+        with session_scope() as session:
+            stmt = delete(TechnologyObservationModel).where(
+                TechnologyObservationModel.tenant_id == tenant_id,
+                TechnologyObservationModel.asset_id == asset_id,
+                TechnologyObservationModel.technology_type == technology_type,
+                TechnologyObservationModel.last_seen < older_than_iso,
+            )
+            keep = sorted(set(keep_names or []))
+            if keep:
+                stmt = stmt.where(TechnologyObservationModel.name.not_in(keep))
+            result = session.execute(stmt)
+            return result.rowcount or 0
 
     def list_technology_observations(self, tenant_id: str, asset_id: Optional[str] = None) -> List[Any]:
         with session_scope() as session:

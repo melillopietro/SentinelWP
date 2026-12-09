@@ -31,7 +31,7 @@
     <a href="{{ url_for('assets', tab='technologies') }}" class="workspace-tab {% if active_tab == 'technologies' %}active{% endif %}">
         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h10M4 18h10"/></svg>
         Technologies
-        {% if technology_catalog %}<span class="tab-badge">{{ technology_catalog | length }}</span>{% endif %}
+        {% if technology_count %}<span class="tab-badge">{{ technology_count }}</span>{% endif %}
     </a>
     <a href="{{ url_for('assets', tab='quality') }}" class="workspace-tab {% if active_tab == 'quality' %}active{% endif %}">
         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
@@ -115,11 +115,12 @@
         </thead>
         <tbody>
             {% for t in technology_catalog %}
-            <tr style="cursor:pointer;" onclick="window.location='{{ url_for('assets', tab='technologies', name=t.name, component_type=t.technology_type, version=t.version or '', type_filter=tech_type_filter, tech_q=tech_q) }}'">
-                <td><strong>{{ t.name }}</strong></td>
+            {% set drill_url = url_for('assets', tab='technologies', name=t.name, component_type=t.technology_type, version=t.version or '', type_filter=tech_type_filter, tech_q=tech_q) %}
+            <tr>
+                <td><a href="{{ drill_url }}" title="Show assets running this component"><strong>{{ t.name }}</strong></a></td>
                 <td><span class="badge badge-info">{{ t.type_label }}</span></td>
                 <td>{{ t.version or 'Unknown' }}</td>
-                <td><span class="badge">{{ t.asset_count }}</span></td>
+                <td><a href="{{ drill_url }}" class="badge">{{ t.asset_count }}</a></td>
             </tr>
             {% endfor %}
         </tbody>
@@ -127,7 +128,7 @@
 </div>
 {% else %}
 <p style="font-size:13px; color:var(--text-muted); padding:24px; background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius);">
-    Nessuna tecnologia registrata. Esegui scansioni passive o safe-active sugli asset WordPress per popolare l'inventario (core, plugin e temi).
+    No technologies recorded yet. Run passive or safe-active scans on your WordPress assets to populate the inventory (core, plugins and themes).
 </p>
 {% endif %}
 {% endif %}

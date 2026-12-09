@@ -94,32 +94,62 @@ def extract_wordpress_version(findings: Sequence) -> Optional[str]:
     return None
 
 
+_DETECTION_CONFIDENCE_RANK = {"high": 3, "medium": 2, "low": 1, "none": 0}
+
+
+def normalize_detection_confidence(version: Optional[str], raw_confidence: Optional[str]) -> str:
+    """Normalise a scanner ``version_confidence``; no version always means ``none``."""
+    if version is None or str(version).strip() == "":
+        return "none"
+    conf = str(raw_confidence or "").strip().lower()
+    return conf if conf in _DETECTION_CONFIDENCE_RANK else "low"
+
+
+def merge_component_detection(merged: Dict[str, dict], key: str, entry: dict) -> None:
+    """
+    Merge one detection into ``merged[key]``.
+
+    The entry with the most reliable version wins; a detection without a version
+    (rank 0) can never overwrite one that carries a version, so a concrete
+    version reported by any scanner stage is never lost.
+    """
+    version = entry.get("version")
+    if version is not None and str(version).strip() == "":
+        version = None
+    conf = normalize_detection_confidence(version, entry.get("version_confidence"))
+    rank = _DETECTION_CONFIDENCE_RANK[conf]
+    candidate = dict(entry, version=version, version_confidence=conf, _rank=rank)
+    prev = merged.get(key)
+    if prev is None or rank > prev["_rank"]:
+        merged[key] = candidate
+
+
+def finalize_component_detections(merged: Dict[str, dict]) -> List[dict]:
+    out: List[dict] = []
+    for item in merged.values():
+        item = dict(item)
+        item.pop("_rank", None)
+        out.append(item)
+    return out
+
+
 def collect_detected_plugins(findings: Sequence) -> List[dict]:
-    _rank = {"high": 3, "medium": 2, "low": 1, "none": 0}
     merged: Dict[str, dict] = {}
     for f in findings:
         if getattr(f, "category", "") != "plugins":
             continue
         raw = getattr(f, "raw_data", None) or {}
         slug = raw.get("slug") or raw.get("plugin")
-        version = raw.get("version")
         if not slug:
             continue
-        conf = str(raw.get("version_confidence") or "low").lower()
-        rank = _rank.get(conf, 1)
-        prev = merged.get(slug)
-        if not prev or rank > prev.get("_rank", 0) or (rank == prev.get("_rank", 0) and version and not prev.get("version")):
-            merged[slug] = {
+        merge_component_detection(
+            merged,
+            slug,
+            {
                 "slug": slug,
-                "version": version,
-                "version_confidence": conf,
-                "_rank": rank,
-            }
-        elif version and not prev.get("version"):
-            prev["version"] = version
-            prev["version_confidence"] = conf
-    out: List[dict] = []
-    for item in merged.values():
-        item.pop("_rank", None)
-        out.append(item)
-    return out
+                "version": raw.get("version"),
+                "version_confidence": raw.get("version_confidence"),
+                "source": raw.get("source") or raw.get("detection_method"),
+            },
+        )
+    return finalize_component_detections(merged)
