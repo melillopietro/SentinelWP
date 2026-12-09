@@ -298,7 +298,7 @@ html[data-theme="light"] a.swp-mcard {
 }
 .swp-asset-row:hover { border-color:var(--accent); transform:translateY(-1px); color:inherit; }
 .swp-asset-row img.swp-favicon {
-  width:22px; height:22px; border-radius:5px; object-fit:contain; background:#fff;
+  width:22px; height:22px; border-radius:5px; object-fit:contain; background:var(--bg-hover);
   border:1px solid var(--border);
 }
 .swp-asset-row .meta { min-width:0; }
@@ -309,7 +309,7 @@ html[data-theme="light"] a.swp-mcard {
 .swp-asset-bar > span { display:block; height:100%; border-radius:inherit; }
 .swp-favicon-inline {
   width:16px; height:16px; border-radius:3px; object-fit:contain; vertical-align:middle;
-  margin-right:6px; background:#fff; border:1px solid var(--border);
+  margin-right:6px; background:var(--bg-hover); border:1px solid var(--border);
 }
 .swp-cov-row { margin-bottom:12px; }
 .swp-cov-row .top { display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px; color:var(--text-secondary); }
@@ -773,7 +773,23 @@ document.addEventListener("DOMContentLoaded", function() {
                         border: { display: false }
                     },
                     x: {
-                        ticks: { color: palette.label, font: { size: 10, weight: '500' }, maxRotation: 0 },
+                        ticks: {
+                            color: palette.label,
+                            font: { size: 10, weight: '500' },
+                            autoSkip: false,
+                            maxRotation: 0,
+                            callback(val) {
+                                const raw = String(this.getLabelForValue(val) || '');
+                                if (raw.length <= 12) return raw;
+                                const words = raw.split(/\s+/);
+                                if (words.length >= 2) {
+                                    const first = words[0].slice(0, 12);
+                                    const rest = words.slice(1).join(' ');
+                                    return [first, rest.length > 12 ? rest.slice(0, 11) + '…' : rest];
+                                }
+                                return raw.slice(0, 11) + '…';
+                            }
+                        },
                         grid: { display: false },
                         border: { display: false }
                     }

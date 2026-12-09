@@ -192,7 +192,7 @@ def ensure_db_and_scheduler():
 
     # Redirect to initial setup wizard if no users exist in database
     if repository.count_users() == 0:
-        if request.endpoint not in ("setup", "static", "health", "ready", "metrics"):
+        if request.endpoint not in ("setup", "static", "health", "ready", "metrics", "app_favicon"):
             return redirect(url_for("setup"))
 
 
@@ -206,7 +206,8 @@ def attach_correlation_id(response):
     response.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
-        "style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; "
         "connect-src 'self'; frame-ancestors 'none';"
     )
     response.headers.setdefault(
@@ -217,6 +218,24 @@ def attach_correlation_id(response):
     if request.is_secure or request.headers.get("X-Forwarded-Proto") == "https":
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload")
     return response
+
+
+_APP_FAVICON_SVG = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'
+    b'<rect width="40" height="40" rx="10" fill="#1e2235"/>'
+    b'<path d="M20 5L8 10V18.8C8 26.8 13.1 33.4 20 35.6C26.9 33.4 32 26.8 32 18.8V10L20 5Z" '
+    b'fill="#6366f1" fill-opacity="0.22" stroke="#818cf8" stroke-width="2.4" stroke-linejoin="round"/>'
+    b'<path d="M15.5 20.5L18.5 23.5L25 16.5" fill="none" stroke="#e4e7ec" '
+    b'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+    b'</svg>'
+)
+
+
+@app.route("/favicon.ico")
+def app_favicon():
+    resp = Response(_APP_FAVICON_SVG, mimetype="image/svg+xml")
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
 
 
 # --- Routes: Initial Setup Wizard ---

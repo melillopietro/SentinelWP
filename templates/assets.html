@@ -10,7 +10,7 @@
     <div style="display:flex; gap:10px;">
         <button type="button" onclick="document.getElementById('add-asset-modal').classList.add('show')" class="btn btn-primary btn-sm">
             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            + Add New Asset
+            Add New Asset
         </button>
     </div>
     {% endif %}
@@ -100,6 +100,9 @@
             </select>
         </div>
         <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+        {% if tech_q or tech_type_filter %}
+        <a href="{{ url_for('assets', tab='technologies') }}" class="btn btn-secondary btn-sm">Reset</a>
+        {% endif %}
     </form>
 </div>
 {% if technology_catalog %}
@@ -120,7 +123,7 @@
                 <td><a href="{{ drill_url }}" title="Show assets running this component"><strong>{{ t.name }}</strong></a></td>
                 <td><span class="badge badge-info">{{ t.type_label }}</span></td>
                 <td>{{ t.version or 'Unknown' }}</td>
-                <td><a href="{{ drill_url }}" class="badge">{{ t.asset_count }}</a></td>
+                <td><a href="{{ drill_url }}" class="badge badge-low" style="text-decoration:none;">{{ t.asset_count }}</a></td>
             </tr>
             {% endfor %}
         </tbody>
@@ -128,7 +131,11 @@
 </div>
 {% else %}
 <p style="font-size:13px; color:var(--text-muted); padding:24px; background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius);">
+    {% if tech_q or tech_type_filter %}
+    No technologies match the current filters. <a href="{{ url_for('assets', tab='technologies') }}" style="margin-left:6px;">Reset filters</a>
+    {% else %}
     No technologies recorded yet. Run passive or safe-active scans on your WordPress assets to populate the inventory (core, plugins and themes).
+    {% endif %}
 </p>
 {% endif %}
 {% endif %}

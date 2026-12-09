@@ -321,8 +321,22 @@ def test_technologies_badge_visible_on_other_tabs(client):
 def test_technologies_filters(client):
     body = client.get("/assets?tab=technologies&type_filter=WORDPRESS_THEME").get_data(as_text=True)
     assert "astra" in body and "<strong>woocommerce</strong>" not in body
+    assert ">Reset<" in body
     body = client.get("/assets?tab=technologies&tech_q=woo").get_data(as_text=True)
     assert "<strong>woocommerce</strong>" in body and "<strong>akismet</strong>" not in body
+    empty_filtered = client.get("/assets?tab=technologies&tech_q=doesnotexist").get_data(as_text=True)
+    assert "No technologies match the current filters." in empty_filtered
+    assert "No technologies recorded yet" not in empty_filtered
+
+
+def test_app_favicon_and_csp_allow_fonts(client):
+    fav = client.get("/favicon.ico")
+    assert fav.status_code == 200
+    assert fav.content_type.startswith("image/svg+xml")
+    page = client.get("/assets?tab=technologies")
+    csp = page.headers.get("Content-Security-Policy", "")
+    assert "https://fonts.googleapis.com" in csp
+    assert "https://fonts.gstatic.com" in csp
 
 
 def test_technologies_drill_down_known_and_unknown_version(client):

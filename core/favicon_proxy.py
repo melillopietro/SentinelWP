@@ -25,11 +25,20 @@ _CACHE_TTL = 7 * 24 * 3600  # 7 days
 _TIMEOUT = 4
 _MAX_BYTES = 128 * 1024
 
-# 1x1 transparent PNG fallback
-_FALLBACK_PNG = (
+# Legacy 1x1 transparent PNG (replaced by _FALLBACK_SVG so dark/light themes show a crisp globe icon)
+_LEGACY_TRANSPARENT_PNG = (
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
     b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\nIDATx\x9cc\x00\x01"
     b"\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+)
+
+_FALLBACK_SVG = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">'
+    b'<rect width="24" height="24" rx="5" fill="#252a3f"/>'
+    b'<circle cx="12" cy="12" r="7" stroke="#818cf8" stroke-width="1.6"/>'
+    b'<ellipse cx="12" cy="12" rx="3.2" ry="7" stroke="#818cf8" stroke-width="1.3"/>'
+    b'<path d="M5.5 12h13M6.8 8.5h10.4M6.8 15.5h10.4" stroke="#818cf8" stroke-width="1.2"/>'
+    b'</svg>'
 )
 
 
@@ -59,7 +68,10 @@ def _read_cache(hostname: str) -> Optional[Tuple[bytes, str]]:
         if age > _CACHE_TTL:
             return None
         ctype = meta.read_text(encoding="utf-8").strip() or "image/png"
-        return path.read_bytes(), ctype
+        data = path.read_bytes()
+        if data == _LEGACY_TRANSPARENT_PNG:
+            return _FALLBACK_SVG, "image/svg+xml"
+        return data, ctype
     except Exception:
         return None
 
@@ -107,7 +119,7 @@ def resolve_favicon(canonical_url: str, hostname: str = "") -> Tuple[bytes, str]
     """
     host = _hostname_from_asset_url(canonical_url, hostname)
     if not host or host in ("localhost", "127.0.0.1", "::1"):
-        return _FALLBACK_PNG, "image/png"
+        return _FALLBACK_SVG, "image/svg+xml"
 
     cached = _read_cache(host)
     if cached:
@@ -136,5 +148,5 @@ def resolve_favicon(canonical_url: str, hostname: str = "") -> Tuple[bytes, str]
             _write_cache(host, hit[0], hit[1])
             return hit
 
-    _write_cache(host, _FALLBACK_PNG, "image/png")
-    return _FALLBACK_PNG, "image/png"
+    _write_cache(host, _FALLBACK_SVG, "image/svg+xml")
+    return _FALLBACK_SVG, "image/svg+xml"
