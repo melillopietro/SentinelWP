@@ -116,14 +116,14 @@ class PluginScanner(BaseScanner):
         import uuid as _uuid
         canary = f"sentinel_canary_{_uuid.uuid4().hex[:8]}"
         canary_resp = self._head(f"{self.target_url}/wp-content/plugins/{canary}/")
-        global_403_block = bool(canary_resp and canary_resp.status_code == 403)
+        global_403_block = canary_resp is not None and canary_resp.status_code == 403
 
         for plugin in _ACTIVE_PROBE_PLUGINS:
             if plugin in exclude:
                 continue
             url = f"{self.target_url}/wp-content/plugins/{plugin}/"
             resp = self._head(url)
-            if not resp:
+            if resp is None:
                 continue
 
             if resp.status_code == 403:

@@ -91,7 +91,7 @@ _PHP_ERROR_PATTERNS = [
 class HeadersScanner(BaseScanner):
     def scan(self) -> list:
         resp = self._get(self.target_url)
-        if not resp:
+        if resp is None:
             self._add_finding(
                 category="headers",
                 title="Unable to Retrieve Headers",

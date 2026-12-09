@@ -20,6 +20,7 @@ All notable changes to SentinelWP are documented in this file.
   - Replaced the invisible 1×1 PNG asset favicon fallback with a theme-friendly globe SVG (`core/favicon_proxy.py`, `templates/dashboard.html`).
   - Converted *Top Risk Categories* to a horizontal bar chart (`indexAxis: 'y'`) with clean y-axis truncation and Dark/Light theme parity (`templates/dashboard.html`).
   - Replaced silent exception swallowing with structured error logging in `app.py` and `scanners/async_runner.py`.
+- **Scanner HTTP 4xx/5xx Response Truthiness Fix**: Replaced `if not resp:` / `bool(resp)` checks with explicit `resp is None` checks across `scanners/plugin_scanner.py`, `scanners/waf_scanner.py`, `scanners/exposure_scanner.py`, `scanners/enumeration_scanner.py`, `scanners/headers_scanner.py`, and `scanners/rest_api_scanner.py` — fixing silent drops of real `requests.Response` objects with HTTP `401`/`403`/`405`/`501` status codes (e.g. active 403 plugin directory probes, global 403 canary check, active WAF blocking detection, and XML-RPC 405). Added real-`requests.Response` regression tests in `tests/test_response_truthiness_regression.py`.
 - **Test Suite Coverage**: Expanded `tests/test_technology_inventory.py` to 18 tests covering sync, version preservation, pruning, deduplication, Flask routes, `/favicon.ico`, and CSP; fixed `pytest.skip` usage in `tests/test_sprint11_migration_and_dr.py`.
 
 ## [5.0.0] — 2026-11-03

@@ -49,7 +49,7 @@ class WAFScanner(BaseScanner):
 
     def _detect_waf(self):
         resp = self._get(self.target_url)
-        if not resp:
+        if resp is None:
             return
 
         headers_lower = {k.lower(): v.lower() for k, v in resp.headers.items()}
@@ -77,7 +77,7 @@ class WAFScanner(BaseScanner):
         actively_blocking = False
         test_url = self.target_url + "/?s=<script>alert(1)</script>"
         blocked_resp = self._get(test_url)
-        if blocked_resp and blocked_resp.status_code in (403, 406, 501):
+        if blocked_resp is not None and blocked_resp.status_code in (403, 406, 501):
             actively_blocking = True
 
         if detected_wafs:

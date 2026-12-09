@@ -40,7 +40,7 @@ class ExposureScanner(BaseScanner):
         """Check if wp-admin is publicly accessible without restriction"""
         url = f"{self.target_url}/wp-admin/"
         resp = self._get(url, allow_redirects=False)
-        if not resp:
+        if resp is None:
             return
         # If it redirects to wp-login.php, that's expected (not logged in)
         if resp.status_code in (301, 302):
@@ -73,7 +73,7 @@ class ExposureScanner(BaseScanner):
         """Check if xmlrpc.php is accessible and accepts POST"""
         url = f"{self.target_url}/xmlrpc.php"
         resp = self._get(url)
-        if not resp:
+        if resp is None:
             return
         if resp.status_code == 200 and "XML-RPC server accepts POST requests only" in resp.text:
             self._add_finding(

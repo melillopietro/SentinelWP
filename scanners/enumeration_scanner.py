@@ -131,7 +131,7 @@ class EnumerationScanner(BaseScanner):
                     )
             except (json.JSONDecodeError, ValueError):
                 pass
-        elif resp and resp.status_code in (401, 403):
+        elif resp is not None and resp.status_code in (401, 403):
             self._add_finding(
                 category="enumeration",
                 title=f"REST API Users Endpoint Protected ({resp.status_code})",

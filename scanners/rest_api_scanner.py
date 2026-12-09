@@ -107,7 +107,7 @@ class RESTAPIScanner(BaseScanner):
         """
         url = f"{self.target_url}/wp-json/wp/v2/users"
         resp = self._get(url)
-        if not resp:
+        if resp is None:
             return
 
         if resp.status_code == 200:
