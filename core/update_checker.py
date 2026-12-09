@@ -11,7 +11,7 @@ from typing import Dict, Any
 
 logger = logging.getLogger(__name__)
 
-CURRENT_VERSION = "v5.0.0"
+CURRENT_VERSION = "v5.1.0"
 GITHUB_REPO_OWNER = "melillopietro"
 GITHUB_REPO_NAME = "SentinelWP"
 

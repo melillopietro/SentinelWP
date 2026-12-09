@@ -562,9 +562,9 @@ document.addEventListener("DOMContentLoaded", function() {
                 chart.options.scales.y.ticks.color = p.label;
                 chart.options.plugins.tooltip = Object.assign({}, chart.options.plugins.tooltip, p.tooltip);
             } else if (entry.kind === 'cats') {
-                chart.options.scales.y.ticks.color = p.tick;
-                chart.options.scales.y.grid.color = p.grid;
-                chart.options.scales.x.ticks.color = p.label;
+                chart.options.scales.x.ticks.color = p.tick;
+                chart.options.scales.x.grid.color = p.grid;
+                chart.options.scales.y.ticks.color = p.label;
                 chart.options.plugins.tooltip = Object.assign({}, chart.options.plugins.tooltip, p.tooltip);
             } else if (entry.kind === 'trend') {
                 chart.options.scales.y.ticks.color = p.tick;
@@ -748,7 +748,7 @@ document.addEventListener("DOMContentLoaded", function() {
         const catData = {{ top_categories | default([]) | tojson }};
         const rows = catData.length ? catData : [{ label: 'None', slug: '', count: 0 }];
         const ctx = catEl.getContext('2d');
-        const g = gradientFor(ctx, catEl, 'rgba(96,165,250,0.95)', 'rgba(37,99,235,0.55)', false);
+        const g = gradientFor(ctx, catEl, 'rgba(37,99,235,0.65)', 'rgba(96,165,250,0.95)', true);
         const catChart = new Chart(ctx, {
             type: 'bar',
             data: {
@@ -757,37 +757,31 @@ document.addEventListener("DOMContentLoaded", function() {
                     data: rows.map(c => c.count != null ? c.count : c[1]),
                     backgroundColor: g,
                     hoverBackgroundColor: 'rgba(147,197,253,0.95)',
-                    borderRadius: 8,
+                    borderRadius: 6,
                     borderSkipped: false,
-                    maxBarThickness: 36
+                    maxBarThickness: 22
                 }]
             },
             options: {
+                indexAxis: 'y',
                 responsive: true,
                 maintainAspectRatio: false,
                 animation: { duration: 850, easing: 'easeOutQuart' },
                 scales: {
-                    y: {
+                    x: {
+                        beginAtZero: true,
                         ticks: { precision: 0, color: palette.tick, font: { size: 10 } },
                         grid: { color: palette.grid, drawBorder: false },
                         border: { display: false }
                     },
-                    x: {
+                    y: {
                         ticks: {
                             color: palette.label,
                             font: { size: 10, weight: '500' },
                             autoSkip: false,
-                            maxRotation: 0,
                             callback(val) {
                                 const raw = String(this.getLabelForValue(val) || '');
-                                if (raw.length <= 12) return raw;
-                                const words = raw.split(/\s+/);
-                                if (words.length >= 2) {
-                                    const first = words[0].slice(0, 12);
-                                    const rest = words.slice(1).join(' ');
-                                    return [first, rest.length > 12 ? rest.slice(0, 11) + '…' : rest];
-                                }
-                                return raw.slice(0, 11) + '…';
+                                return raw.length > 16 ? raw.slice(0, 15) + '…' : raw;
                             }
                         },
                         grid: { display: false },

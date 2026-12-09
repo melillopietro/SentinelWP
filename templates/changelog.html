@@ -10,12 +10,23 @@
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:16px;margin-bottom:20px;">
         <div>
             <h3 style="font-size:20px;color:var(--text-primary);">SentinelWP v{{ app_version }} ({{ release_codename | default('Enterprise') }})</h3>
-            <p style="font-size:12px;color:var(--text-muted);margin-top:4px;">Released: November 2026</p>
+            <p style="font-size:12px;color:var(--text-muted);margin-top:4px;">Released: December 2026</p>
         </div>
         <span class="badge badge-success" style="padding:6px 12px;font-size:12px;">Active Version</span>
     </div>
 
     <div style="display:flex;flex-direction:column;gap:24px;">
+        <div>
+            <h4 style="font-size:15px;color:var(--accent);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px;">v5.1.0 — Horizon · Canonical Technology Inventory &amp; UI Hardening</h4>
+            <ul style="padding-left:20px;line-height:1.8;font-size:13px;color:var(--text-primary);">
+                <li><strong>Portfolio Technology Inventory (<code>Assets → Technologies</code>)</strong>: Catalog-wide view of detected WordPress Core, plugins, and themes with search, type filter, reset controls, cross-tab badge counts, and drill-down to affected assets.</li>
+                <li><strong>Canonical Per-Asset Sync &amp; Stale Pruning</strong>: One observation per component per asset enforced by unique index (<code>uq_tech_obs_identity</code>, Alembic migration <code>010_technology_inventory_canonical</code>), preserving confirmed versions across passive rescans and pruning stale components after <code>TECH_INVENTORY_STALE_DAYS</code>.</li>
+                <li><strong>PostgreSQL ↔ SQLite Parity</strong>: Full transactional upsert, concurrency-safe duplicate handling, stale pruning, and asset posture column parity across both database backends.</li>
+                <li><strong>Expanded Finding Title Catalog</strong>: 92 standardized vulnerability finding title templates across all scanners via <code>/api/v1/finding-titles</code>.</li>
+                <li><strong>Dashboard, CSP &amp; Favicon Polish</strong>: Horizontal <em>Top Risk Categories</em> bar chart (zero label overlap), crisp globe SVG fallback for unresolved asset favicons, root <code>/favicon.ico</code> route, and Google Fonts CSP allowlisting with zero console errors.</li>
+            </ul>
+        </div>
+
         <div>
             <h4 style="font-size:15px;color:var(--accent);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px;">v5.0.0 — Horizon · Composable Dashboard &amp; Favicons</h4>
             <ul style="padding-left:20px;line-height:1.8;font-size:13px;color:var(--text-primary);">

@@ -1,22 +1,24 @@
-# SentinelWP — WordPress Security Sentinel (v5.0.0 Horizon)
+# SentinelWP — WordPress Security Sentinel (v5.1.0 Horizon)
 
 Enterprise-grade, non-destructive WordPress security assessment, posture management, and distributed vulnerability orchestration platform.
 
-**Version 5.0.0 (Horizon)** ships a composable Posture Overview dashboard: catalog-driven widgets (defaults preserved), optional executive widgets, WordPress site favicons, mobile-responsive cards, and full Dark/Light theme parity for analytics chrome.
+**Version 5.1.0 (Horizon)** builds on v5.0 with a **Canonical Portfolio Technology Inventory** (`Assets → Technologies`) for WordPress core, plugins, and themes with drill-down to affected assets, deduplicated per-asset version tracking with stale pruning (`010_technology_inventory_canonical`), an expanded 92-template finding title catalog, and polished dashboard analytics, favicons, and CSP hardening.
 
 SentinelWP is an advanced enterprise security auditing platform designed to evaluate the security posture of WordPress websites and web applications at scale. Production deployments use a **stateless Flask/Gunicorn web tier**, **Celery workers**, **Redis**, and **PostgreSQL**; local development can run against **SQLite** with the same application code. SentinelWP provides deep attack surface reconnaissance, configuration audit, and vulnerability intelligence without performing destructive actions.
 
 ---
 
-## SentinelWP v5.0.0 Horizon
+## SentinelWP v5.1.0 Horizon
 
-| Capability | What you get in v5.0 |
+| Capability | What you get in v5.1 |
 |------------|----------------------|
-| **Composable dashboard widgets** | Customize Widgets panel; defaults = KPI strip, severity donut, top-risk assets, categories, monitoring health, recent scans. |
+| **Portfolio Technology Inventory** | `Assets → Technologies` tab with canonical per-asset tracking of WordPress Core, plugins, and themes, search/type filtering, cross-tab badge counts, and drill-down to affected assets (`/asset/<id>?tab=tech`). |
+| **Canonical Sync & Stale Pruning** | Unique component identity (`uq_tech_obs_identity`, Alembic `010_technology_inventory_canonical`), version preservation across passive rescans, and retention-based pruning (`TECH_INVENTORY_STALE_DAYS`). |
+| **Composable dashboard widgets** | Customize Widgets panel; defaults = KPI strip, severity donut, top-risk assets, horizontal top-risk categories, monitoring health, recent scans. |
 | **Optional widgets (ready to enable)** | SLA & KEV spotlight, grade mix, portfolio coverage, authorization posture — extend via `core/dashboard_widgets.py`. |
-| **Asset favicons** | Safe proxy `/asset/<id>/favicon` (CDN + SSRF-gated fallback, disk cache) on Highest Risk Assets and Recent Scans. |
-| **Mobile-first layout** | Responsive KPI / analytics / monitoring grids for tablet and phone. |
-| **Theme-aware analytics** | Chart panels follow Dark/Light CSS tokens (no hard-coded dark cards). |
+| **Asset favicons & app icon** | Safe proxy `/asset/<id>/favicon` (CDN + SSRF-gated origin fetch, globe SVG fallback, disk cache) and root `/favicon.ico`. |
+| **Finding title catalog** | 92 standardized vulnerability title templates exposed via `GET /api/v1/finding-titles`. |
+| **Mobile-first & theme-aware UI** | Responsive grids, Dark/Light analytics parity, and Google Fonts CSP compliance. |
 | **Continuity from 4.x** | Enterprise Docker / Postgres / Celery / RBAC / SSRF / detection integrity unchanged; see v4.1.0 notes below. |
 
 ---
@@ -52,6 +54,7 @@ SentinelWP is an advanced enterprise security auditing platform designed to eval
 
 ## Key Features
 
+- **Canonical Portfolio Technology Inventory (v5.1)**: `Assets → Technologies` catalog tracking WordPress Core, plugins, and themes across all tenant assets with deduplicated per-asset versions, passive-rescan version preservation, stale pruning (`TECH_INVENTORY_STALE_DAYS`), and drill-down to affected assets.
 - **Composable Posture Dashboard (v5)**: Per-browser widget preferences with catalog defaults; optional SLA/KEV, grade mix, coverage, and authorization widgets.
 - **WordPress Favicon Resolution**: Tenant-scoped favicon proxy with public CDN lookup and SSRF-safe origin fallback.
 - **Mobile-Responsive Operations UI**: Dashboard widgets reflow for small screens without losing drill-downs.

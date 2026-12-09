@@ -2,6 +2,26 @@
 
 All notable changes to SentinelWP are documented in this file.
 
+## [5.1.0] — 2026-12-09
+
+### Added
+- **Portfolio Technology Inventory (`Assets → Technologies`)**: Added a portfolio-wide component catalog (`app.py`, `templates/assets.html`, `core/technology_inventory.py`) aggregating WordPress core, plugins, and themes across all tenant assets with search, component-type filtering, Reset controls, cross-tab badge count, and drill-down to affected assets and per-asset technology detail (`/asset/<id>?tab=tech`).
+- **Canonical Per-Asset Inventory Sync & Stale Pruning**: Added `sync_asset_technology_inventory()` across both async and Celery scan workers (`scanners/async_runner.py`, `core/tasks/scan_tasks.py`), enforcing one canonical row per `(tenant, asset, technology_type, name)` with retention-based stale component pruning (`TECH_INVENTORY_STALE_DAYS`, default 30 days in `config.py`).
+- **Alembic Migration `010_technology_inventory_canonical`**: Collapses legacy duplicate `technology_observations` rows (retaining earliest `first_seen` and last known version) and enforces the unique index `uq_tech_obs_identity` on PostgreSQL and SQLite (`migrations/versions/010_technology_inventory_canonical.py`, `core/db/models.py`, `core/repository.py`).
+- **Expanded Finding Title Catalog**: Expanded `data/vulnerability_finding_titles.json` to 92 comprehensive vulnerability title templates across all scanners exposed via `/api/v1/finding-titles`.
+- **Root App Favicon (`/favicon.ico`)**: Added `/favicon.ico` route serving the SentinelWP SVG shield emblem (`app.py`, `templates/base.html`) to eliminate browser 404 logs.
+
+### Fixed
+- **Version Preservation & Confidence Merge**: Prevented subsequent passive or WAF-limited rescans from overwriting a confirmed component version with `NULL`; unified plugin and theme detection merge (`core/wordpress_version.py`, `core/technology_inventory.py`) so versionless detections (`confidence=none`) never discard a detected version.
+- **PostgreSQL ↔ SQLite Persistence Parity**: Added `with_for_update()` locking, savepoint-protected concurrent-insert handling, `eol_status` updates, `prune_technology_observations()`, and `AssetModel`/`AssetRepository` posture column parity (`wp_version`, `detected_plugins`, `detected_themes`) in `core/db/adapter.py`, `core/db/models.py`, and `core/db/repositories/asset_repo.py`.
+- **UI, CSP & Dashboard Chart Polish**:
+  - Replaced inline `onclick` URL interpolation on technology catalog rows with accessible anchor links (`<a>`), improved asset count badge contrast (`badge-low`), distinguished filtered vs. empty-inventory states, and fixed duplicate `+` on the `Add New Asset` button (`templates/assets.html`).
+  - Allowed `https://fonts.googleapis.com` and `https://fonts.gstatic.com` in `Content-Security-Policy` to eliminate console CSP errors (`app.py`).
+  - Replaced the invisible 1×1 PNG asset favicon fallback with a theme-friendly globe SVG (`core/favicon_proxy.py`, `templates/dashboard.html`).
+  - Converted *Top Risk Categories* to a horizontal bar chart (`indexAxis: 'y'`) with clean y-axis truncation and Dark/Light theme parity (`templates/dashboard.html`).
+  - Replaced silent exception swallowing with structured error logging in `app.py` and `scanners/async_runner.py`.
+- **Test Suite Coverage**: Expanded `tests/test_technology_inventory.py` to 18 tests covering sync, version preservation, pruning, deduplication, Flask routes, `/favicon.ico`, and CSP; fixed `pytest.skip` usage in `tests/test_sprint11_migration_and_dr.py`.
+
 ## [5.0.0] — 2026-11-03
 
 ### Added
