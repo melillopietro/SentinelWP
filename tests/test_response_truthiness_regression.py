@@ -121,3 +121,39 @@ def test_headers_scanner_inspects_403_response_headers(monkeypatch):
     titles = [f.title for f in findings]
     assert "Unable to Retrieve Headers" not in titles
     assert any("Missing Security Header" in t for t in titles)
+
+
+def test_plugin_scanner_soft404_site_corroborates_via_readme(monkeypatch):
+    scanner = PluginScanner("https://example.com")
+    scanner.ENABLE_ACTIVE_PROBE = True
+
+    def fake_get(url, **kwargs):
+        if url == "https://example.com":
+            return _real_response(200, "<html></html>", headers={"Content-Type": "text/html"}, url=url)
+        if url.endswith("/really-simple-ssl/readme.txt"):
+            return _real_response(
+                200,
+                "=== Really Simple SSL ===\nStable tag: 7.0.0\n",
+                headers={"Content-Type": "text/plain"},
+                url=url,
+            )
+        # Missing paths return a 200 OK HTML soft-404 page (even containing "Version: 9.9")
+        return _real_response(
+            200,
+            "<!DOCTYPE html><html><body>Not found — Version: 9.9</body></html>",
+            headers={"Content-Type": "text/html"},
+            url=url,
+        )
+
+    monkeypatch.setattr(scanner, "_get", fake_get)
+    monkeypatch.setattr(scanner, "_head", lambda url, **kw: _real_response(200, "", url=url))
+    monkeypatch.setattr(scanner, "is_soft_404", lambda url: True)
+
+    findings = scanner.scan()
+    by_slug = {
+        f.raw_data["slug"]: f.raw_data
+        for f in findings
+        if f.category == "plugins" and "slug" in (f.raw_data or {})
+    }
+    assert set(by_slug.keys()) == {"really-simple-ssl"}
+    assert by_slug["really-simple-ssl"]["version"] == "7.0.0"

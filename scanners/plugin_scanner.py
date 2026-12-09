@@ -141,9 +141,14 @@ class PluginScanner(BaseScanner):
                     _is_soft404_site = self.is_soft_404(url)
                     _soft404_checked = True
                 if _is_soft404_site:
-                    # Site returns 200 for non-existent paths → skip to avoid false positive
-                    continue
-                version = self._get_plugin_version_from_readme(plugin)
+                    # Site returns 200 for non-existent paths — require readme.txt
+                    # corroboration so plugins with an empty index.php are still found
+                    # without introducing soft-404 false positives.
+                    version = self._get_plugin_version_from_readme(plugin)
+                    if not version:
+                        continue
+                else:
+                    version = self._get_plugin_version_from_readme(plugin)
             else:
                 continue
 
@@ -202,12 +207,17 @@ class PluginScanner(BaseScanner):
         resp = self._get(url, headers={"Cache-Control": "no-cache", "Pragma": "no-cache"})
         if not resp or resp.status_code != 200:
             return ""
+        # Reject HTML soft-404 error pages served with HTTP 200 for missing readme.txt files.
+        ctype = (resp.headers.get("Content-Type") or "").lower()
+        body = resp.text or ""
+        if "text/html" in ctype or body.lstrip()[:15].lower().startswith(("<!doctype", "<html")):
+            return ""
         # Standard WP readme format: Stable tag: X.Y.Z
-        match = re.search(r"Stable tag:\s*([\d.]+)", resp.text, re.IGNORECASE)
+        match = re.search(r"Stable tag:\s*([\d.]+)", body, re.IGNORECASE)
         if match:
             return match.group(1)
         # Fallback: Version: X.Y.Z
-        match = re.search(r"Version:\s*([\d.]+)", resp.text, re.IGNORECASE)
+        match = re.search(r"Version:\s*([\d.]+)", body, re.IGNORECASE)
         if match:
             return match.group(1)
         return ""
