@@ -628,9 +628,9 @@ class TestSprint10Phase5PostgresSchedulingOutboxGovernance(unittest.TestCase):
     # -------------------------------------------------------------------------
     def test_13_sqlite_parity_when_postgres_unconfigured(self):
         # Unset DATABASE_URL to simulate native SQLite operational mode
+        orig_wsa_url = os.environ.pop("WSA_DATABASE_URL", None)
+        orig_s10_url = os.environ.pop("SENTINELWP_SPRINT10_PG_URL", None)
         os.environ.pop("DATABASE_URL", None)
-        os.environ.pop("WSA_DATABASE_URL", None)
-        os.environ.pop("SENTINELWP_SPRINT10_PG_URL", None)
         reset_engine()
         repository.reset_conn()
         repository._allow_operational_sqlite_override = True
@@ -665,6 +665,10 @@ class TestSprint10Phase5PostgresSchedulingOutboxGovernance(unittest.TestCase):
             self.assertIsNotNone(outbox_retrieved)
             self.assertEqual(outbox_retrieved.event_type, "test.sqlite")
         finally:
+            if orig_wsa_url is not None:
+                os.environ["WSA_DATABASE_URL"] = orig_wsa_url
+            if orig_s10_url is not None:
+                os.environ["SENTINELWP_SPRINT10_PG_URL"] = orig_s10_url
             os.environ["DATABASE_URL"] = get_sprint10_postgres_url()
             reset_engine()
             repository.reset_conn()
