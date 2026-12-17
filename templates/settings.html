@@ -1,0 +1,518 @@
+{% extends "base.html" %}
+{% block title %}Administration - SentinelWP Enterprise{% endblock %}
+{% block content %}
+{% from "_integration_form.html" import integration_fields %}
+<div class="workspace-header">
+    <div>
+        <h2>Platform Governance &amp; Administration</h2>
+        <p>System configuration, user accounts, API integrations, and security audit trail.</p>
+    </div>
+</div>
+
+<!-- Workspace 6 Navigation Tabs -->
+<div class="workspace-tabs">
+    <a href="{{ url_for('settings', tab='general') }}" class="workspace-tab {% if active_tab == 'general' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        General &amp; Profile
+    </a>
+    {% if session.get('role') == 'admin' %}
+    <a href="{{ url_for('settings', tab='users') }}" class="workspace-tab {% if active_tab == 'users' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+        User Management
+        <span class="tab-badge">{{ users | length }} users</span>
+    </a>
+    <a href="{{ url_for('settings', tab='requests') }}" class="workspace-tab {% if active_tab == 'requests' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+        Access Requests
+        <span class="tab-badge">{{ pending_access_requests | default([]) | length }}</span>
+    </a>
+    {% endif %}
+    {% if session.get('role') in ('admin', 'analyst') %}
+    <a href="{{ url_for('settings', tab='api') }}" class="workspace-tab {% if active_tab == 'api' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+        API Keys
+        <span class="tab-badge">{{ api_keys | length }} keys</span>
+    </a>
+    {% endif %}
+    {% if session.get('role') == 'admin' %}
+    <a href="{{ url_for('settings', tab='integrations') }}" class="workspace-tab {% if active_tab == 'integrations' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+        Integrations
+        <span class="tab-badge">{{ ticketing_integrations | length }}</span>
+    </a>
+    <a href="{{ url_for('settings', tab='audit') }}" class="workspace-tab {% if active_tab == 'audit' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+        Security Audit Trail
+    </a>
+    <a href="{{ url_for('settings', tab='database') }}" class="workspace-tab {% if active_tab == 'database' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
+        Database &amp; Maintenance
+    </a>
+    {% endif %}
+</div>
+
+{% if active_tab == 'requests' and session.get('role') == 'admin' %}
+<!-- TAB: PENDING ACCESS & PASSWORD RESET REQUESTS -->
+<div class="s-c47be2f">
+    <div class="s-94a88ee">
+        <h3 class="s-592c3f9">Pending Access &amp; Reset Requests</h3>
+        <p class="s-9ce7122">
+            Invite-only model: review password-reset and account-access requests, then provision or reset from User Management.
+        </p>
+    </div>
+    {% if pending_access_requests %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Type</th>
+                    <th>Requester</th>
+                    <th>Details</th>
+                    <th>Requested</th>
+                    <th class="s-54c2afb">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in pending_access_requests %}
+                <tr>
+                    <td>
+                        <span class="badge {% if req.request_type == 'password_reset' %}badge-high{% else %}badge-info{% endif %}">
+                            {{ 'Password Reset' if req.request_type == 'password_reset' else 'Account Access' }}
+                        </span>
+                    </td>
+                    <td><strong>{{ req.username }}</strong></td>
+                    <td class="s-e8dc5f7">
+                        {% if req.email %}<div>Email: {{ req.email }}</div>{% endif %}
+                        {% if req.justification %}<div>{{ req.justification }}</div>{% endif %}
+                        {% if req.tenant_slug %}<div>Tenant: {{ req.tenant_slug }}</div>{% endif %}
+                        {% if not req.email and not req.justification and not req.tenant_slug %}<span class="s-5872de2">—</span>{% endif %}
+                    </td>
+                    <td class="s-2bb5163">{{ req.created_at|fmt_dt(true) if req.created_at else '-' }}</td>
+                    <td class="s-54c2afb">
+                        <form class="s-cccfa45" method="POST" action="{{ url_for('handle_access_request', event_id=req.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                            <button type="submit" class="btn btn-secondary btn-sm s-cd7c315">Mark Handled</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="s-58b17f4">No pending access or password-reset requests.</p>
+    {% endif %}
+</div>
+
+{% elif active_tab == 'users' and session.get('role') == 'admin' %}
+<!-- TAB 2: USER MANAGEMENT (ADMIN ONLY) -->
+<div class="s-c47be2f">
+    <div class="s-422b16d">
+        <div>
+            <h3 class="s-592c3f9">Enterprise User Accounts</h3>
+            <p class="s-9ce7122">Manage administrative, analyst, and viewer roles.</p>
+        </div>
+        <button type="button" data-action="toggle" data-target="#user-create-card" class="btn btn-primary btn-sm">+ Create New User</button>
+    </div>
+
+    <!-- Create User Collapsible Form -->
+    <div class="s-0d27d78" id="user-create-card">
+        <h4 class="s-33a3ca9">Create System Account</h4>
+        <form method="POST" action="{{ url_for('create_user_route') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="s-29e79f1">
+                <div>
+                    <label class="s-7258e7c">Username</label>
+                    <input class="s-fb9a029" type="text" name="username" required placeholder="Username">
+                </div>
+                <div>
+                    <label class="s-7258e7c">Email</label>
+                    <input class="s-fb9a029" type="email" name="email" placeholder="user@domain.com">
+                </div>
+                <div>
+                    <label class="s-7258e7c">Initial Password</label>
+                    <input class="s-fb9a029" type="password" name="password" required minlength="6" placeholder="Password">
+                </div>
+                <div>
+                    <label class="s-7258e7c">Role</label>
+                    <select class="s-fb9a029" name="role">
+                        <option value="viewer">Viewer (Read-Only)</option>
+                        <option value="analyst" selected>Security Analyst</option>
+                        <option value="admin">Administrator</option>
+                    </select>
+                </div>
+            </div>
+            <div class="s-6e51eb0">
+                <button type="button" data-action="toggle" data-target="#user-create-card" class="btn btn-secondary btn-sm">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm">Save Account</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Users Table -->
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Email</th>
+                    <th>Created</th>
+                    <th class="s-54c2afb">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td><strong>{{ u.username }}</strong></td>
+                    <td>
+                        <span class="badge {% if u.role == 'admin' %}badge-critical{% elif u.role == 'analyst' %}badge-info{% else %}badge-low{% endif %}">
+                            {{ u.role|upper }}
+                        </span>
+                    </td>
+                    <td>{{ u.email or '-' }}</td>
+                    <td class="s-2bb5163">{{ u.created_at[:10] if u.created_at else '-' }}</td>
+                    <td class="s-54c2afb">
+                        {% if u.id != session.get('user_id') %}
+                        <form class="s-cccfa45" method="POST" action="{{ url_for('delete_user_route', user_id=u.id) }}" data-confirm="Delete this user account?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                            <button type="submit" class="btn btn-danger btn-sm s-cd7c315">Delete</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% elif active_tab == 'api' and session.get('role') in ('admin', 'analyst') %}
+<!-- TAB 3: API KEYS & INTEGRATIONS -->
+<div class="s-c47be2f">
+    <div class="s-c678379">
+        <div>
+            <h3 class="s-592c3f9">REST API Keys</h3>
+            <p class="s-9ce7122">Programmatic access tokens for CI/CD pipelines and external integrations.</p>
+        </div>
+    </div>
+    {% if api_keys %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Key Name</th>
+                    <th>Prefix</th>
+                    <th>Role / Scopes</th>
+                    <th>Created</th>
+                    <th>Expires</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for k in api_keys %}
+                <tr>
+                    <td><strong>{{ k.name or 'API Key' }}</strong></td>
+                    <td><code>{{ k.prefix or 'sk_live_...' }}</code></td>
+                    <td><span class="badge badge-info">{{ k.role or 'analyst' }}</span></td>
+                    <td class="s-2bb5163">{{ k.created_at[:10] if k.created_at else '-' }}</td>
+                    <td class="s-2bb5163">{{ k.expires_at[:10] if k.expires_at else 'Never' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="s-58b17f4">No active API keys created. Use <code>POST /api/v1/api-keys</code> to generate tokens.</p>
+    {% endif %}
+</div>
+
+{% elif active_tab == 'integrations' and session.get('role') == 'admin' %}
+<!-- TAB: TICKETING INTEGRATIONS (ADMIN ONLY) -->
+<div class="card ig-wrap">
+    <div class="ig-intro">
+        <div>
+            <h3>Ticketing Integrations</h3>
+            <p>Open Jira issues or ServiceNow records from a finding, keep their status in sync and, optionally, close them when the finding is resolved.</p>
+        </div>
+    </div>
+    <div class="ig-note">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+        <div>
+            Tokens are stored encrypted and never shown again. Only <code>https://</code> endpoints are accepted.
+            {% if private_network_allowed %}
+            Servers on private networks are allowed (<code>WSA_INTEGRATIONS_ALLOW_PRIVATE_NETWORK</code>).
+            {% else %}
+            Servers on private networks are blocked; for an on-premise server set <code>WSA_INTEGRATIONS_ALLOW_PRIVATE_NETWORK=true</code>.
+            {% endif %}
+            Status sync runs every 15 minutes with the Celery worker, or on demand from a finding.
+        </div>
+    </div>
+
+    {% if ticketing_integrations %}
+    <div class="ig-list">
+        {% for integ in ticketing_integrations %}
+        {% set cfg = integ.config_reference or {} %}
+        <div class="ig-item">
+            <div class="ig-head">
+                <div class="s-3922d32">
+                    <div class="ig-title">
+                        <strong>{{ integ.name }}</strong>
+                        <span class="badge badge-primary">{{ ticketing_labels.get(integ.type, integ.type) }}</span>
+                        {% if integ.enabled %}<span class="badge badge-success">Enabled</span>{% else %}<span class="badge badge-secondary">Disabled</span>{% endif %}
+                        {% if not has_credential(integ) %}<span class="badge badge-warning">No credential</span>{% endif %}
+                        {% if cfg.get('auto_close') %}<span class="badge badge-info">Auto-close</span>{% endif %}
+                    </div>
+                    <div class="ig-meta">
+                        <span><b>URL</b> {{ cfg.get('url') or cfg.get('instance_url') or '-' }}</span>
+                        {% if integ.type == 'jira' %}
+                        <span><b>Project</b> {{ cfg.get('project_key', '-') }} &middot; {{ cfg.get('issue_type', 'Bug') }}</span>
+                        {% else %}
+                        <span><b>Table</b> {{ cfg.get('table', 'incident') }}</span>
+                        {% endif %}
+                        <span><b>Auth</b> {% if cfg.get('auth_type') == 'bearer' %}Bearer token{% else %}{{ cfg.get('username') or 'Basic' }}{% endif %}</span>
+                    </div>
+                </div>
+                <div class="ig-actions">
+                    {% if has_credential(integ) %}
+                    <form method="POST" action="{{ url_for('test_ticketing_integration', integration_id=integ.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-secondary btn-sm">Test connection</button>
+                    </form>
+                    {% endif %}
+                    <form method="POST" action="{{ url_for('delete_ticketing_integration', integration_id=integ.id) }}"
+                          data-confirm="Delete {{ integ.name }}? Links to its tickets are removed from SentinelWP; the tickets themselves are not deleted.">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+                    </form>
+                </div>
+            </div>
+            <details>
+                <summary>Edit settings</summary>
+                <form method="POST" action="{{ url_for('update_ticketing_integration', integration_id=integ.id) }}" data-ig-form>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {{ integration_fields(integ, has_credential(integ)) }}
+                    <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
+                </form>
+            </details>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <strong>No ticketing integration yet</strong>
+        <p class="s-84f4c59">Add Jira or ServiceNow below to create tickets from findings.</p>
+    </div>
+    {% endif %}
+
+    <div class="ig-new">
+        <h4>Add integration</h4>
+        <form method="POST" action="{{ url_for('create_ticketing_integration') }}" data-ig-form>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {{ integration_fields(None, False) }}
+            <button type="submit" class="btn btn-primary">Add integration</button>
+        </form>
+    </div>
+</div>
+
+{% elif active_tab == 'audit' and session.get('role') == 'admin' %}
+<!-- TAB 4: AUDIT LOG (ADMIN ONLY) -->
+<div class="s-124b8e7">
+    <div class="s-c678379">
+        <div>
+            <h3 class="s-592c3f9">Security Audit Log Trail</h3>
+            <p class="s-9ce7122">Immutable log of administrative and operational actions.</p>
+        </div>
+        <a href="{{ url_for('audit_log') }}" class="btn btn-secondary btn-sm">Full Filterable Log</a>
+    </div>
+    {% if audit_events %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Actor</th>
+                    <th>Action</th>
+                    <th>Resource</th>
+                    <th>Result</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in audit_events %}
+                <tr>
+                    <td class="s-38f6555">{{ e.created_at|fmt_dt(true) }}</td>
+                    <td><strong>{{ e.actor_username or 'system' }}</strong></td>
+                    <td><code>{{ e.action }}</code></td>
+                    <td>{{ e.resource_type }} #{{ e.resource_id[:8] if e.resource_id else '-' }}</td>
+                    <td>
+                        <span class="badge {% if e.result == 'success' %}badge-success{% else %}badge-critical{% endif %}">
+                            {{ e.result|upper }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="s-58b17f4">No audit events recorded.</p>
+    {% endif %}
+</div>
+
+{% elif active_tab == 'database' and session.get('role') == 'admin' %}
+<!-- TAB: DATABASE & MAINTENANCE -->
+{% set stats = db_stats or {} %}
+<div class="s-81d8a0d">
+    <div class="s-124b8e7">
+        <h3 class="s-88177a5">Database Snapshot &amp; Export</h3>
+        <p class="s-6b24599">Download a live SQLite checkpoint for disaster recovery, or export findings as Excel.</p>
+        <div class="s-5d4cc4a">
+            <div class="s-fc3f5f8">
+                <div class="s-5694e69">File size</div>
+                <div class="s-eed0f8f">{{ stats.size_mb | default(0) }} MB</div>
+            </div>
+            <div class="s-fc3f5f8">
+                <div class="s-5694e69">Scans</div>
+                <div class="s-eed0f8f">{{ stats.scans | default(0) }}</div>
+            </div>
+            <div class="s-fc3f5f8">
+                <div class="s-5694e69">Findings</div>
+                <div class="s-eed0f8f">{{ stats.findings | default(0) }}</div>
+            </div>
+            <div class="s-fc3f5f8">
+                <div class="s-5694e69">Assets</div>
+                <div class="s-eed0f8f">{{ stats.assets | default(0) }}</div>
+            </div>
+        </div>
+        <p class="s-24a07f3">Path: {{ stats.path | default('data/wsa.db') }}</p>
+        <div class="s-6002dd7">
+            {% if is_platform_admin %}
+            <a href="{{ url_for('admin_database_export') }}" class="btn btn-primary btn-sm">Export Database (.db Snapshot)</a>
+            {% endif %}
+            <a href="{{ url_for('admin_export_db') }}" class="btn btn-secondary btn-sm">Export Excel Archive</a>
+        </div>
+    </div>
+
+    <div class="s-124b8e7">
+        {% if is_platform_admin %}
+        <h3 class="s-88177a5">Restore SQLite Snapshot</h3>
+        <p class="s-6b24599">Upload a previously exported <code>.db</code> / <code>.sqlite3</code> file. A pre-import backup is created automatically.</p>
+        <form method="POST" action="{{ url_for('admin_database_import') }}" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input class="s-26773a9" type="file" name="database_file" accept=".db,.sqlite,.sqlite3" required>
+            <label class="s-d9fcdae">
+                <input class="s-c00d391" type="checkbox" name="confirm_replace" value="1" required>
+                I understand this replaces the current SQLite operational database.
+            </label>
+            <button type="submit" class="btn btn-secondary btn-sm">Restore Database Snapshot</button>
+        </form>
+        <hr class="s-31f83a8">
+        {% endif %}
+        <p class="s-430b60a">Legacy Excel import (findings/scans merge):</p>
+        <form class="s-00d4b9d" method="POST" action="{{ url_for('admin_import_db') }}" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input class="s-5e0faad" type="file" name="import_file" accept=".xlsx,.xls">
+            <button type="submit" class="btn btn-secondary btn-sm">Import Excel Archive</button>
+        </form>
+    </div>
+
+    <div class="s-124b8e7">
+        <h3 class="s-88177a5">Data Retention Purge</h3>
+        <p class="s-6b24599">Delete old scans and findings for this workspace without removing users or assets.</p>
+        <form class="s-c1213a8" method="POST" action="{{ url_for('admin_database_purge_retention') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div>
+                <label class="s-7258e7c">Retention action</label>
+                <select class="s-bc0de03" name="purge_mode">
+                    <option value="30">Purge scans older than 30 days</option>
+                    <option value="90">Purge scans older than 90 days</option>
+                    <option value="all">Purge ALL scans &amp; findings (type PURGE)</option>
+                </select>
+            </div>
+            <div>
+                <label class="s-7258e7c">Confirm (only for full purge)</label>
+                <input class="s-8e04912" type="text" name="confirm_text" placeholder="PURGE">
+            </div>
+            <button type="submit" class="btn btn-secondary btn-sm" data-confirm="Proceed with retention purge?">Run Purge</button>
+        </form>
+    </div>
+
+    <div class="s-1c59fc4">
+        <h3 class="s-86c79db">Danger Zone — Reset Operational Data</h3>
+        <p class="s-6b24599">
+            Clears scans, findings, jobs, and audit telemetry for this workspace. Users, assets, Business Units, and API keys are preserved.
+            Type <code>RESET-CONFIRM</code> to enable.
+        </p>
+        <form class="s-c1213a8" method="POST" action="{{ url_for('admin_database_reset') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div>
+                <label class="s-7258e7c">Confirmation phrase</label>
+                <input class="s-469d29f" type="text" name="confirmation" placeholder="RESET-CONFIRM" required autocomplete="off">
+            </div>
+            <button type="submit" class="btn btn-danger btn-sm" data-confirm="This cannot be undone. Reset operational data?">Reset Database</button>
+        </form>
+    </div>
+</div>
+
+{% else %}
+<!-- TAB 1: GENERAL & PROFILE (DEFAULT) -->
+<div class="s-6370145">
+    <!-- Theme & Display -->
+    <div class="s-124b8e7">
+        <div class="s-527e70e">
+            <svg class="s-a805525" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
+            <h3 class="s-9bd88ba">Appearance &amp; Theme</h3>
+        </div>
+        <p class="s-2924613">
+            Choose your preferred color theme. Your selection is automatically persisted.
+        </p>
+
+        <div class="s-abc9d35">
+            <button type="button" data-action="set-theme" data-theme-value="dark" class="btn s-750c597">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                Dark Theme
+            </button>
+            <button type="button" data-action="set-theme" data-theme-value="light" class="btn s-750c597">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                Light Theme
+            </button>
+        </div>
+    </div>
+
+    <!-- Account & Password -->
+    <div class="s-124b8e7">
+        <div class="s-527e70e">
+            <svg class="s-a805525" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            <h3 class="s-9bd88ba">Account &amp; Security</h3>
+        </div>
+
+        <div class="s-c0090de">
+            <div>User: <strong class="s-3c6f5e4">{{ session.get('username') }}</strong></div>
+            <div class="s-96ad609">Role: <span class="badge badge-info">{{ session.get('role')|upper }}</span></div>
+        </div>
+
+        <form method="POST" action="{{ url_for('settings') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="change_password">
+            <div class="s-e12feb9">
+                <div>
+                    <label class="s-7258e7c">Current Password</label>
+                    <input class="s-fb9a029" type="password" name="old_password" required placeholder="Current password">
+                </div>
+                <div>
+                    <label class="s-7258e7c">New Password</label>
+                    <input class="s-fb9a029" type="password" name="new_password" required minlength="6" placeholder="New password (min 6 chars)">
+                </div>
+                <div>
+                    <label class="s-7258e7c">Confirm New Password</label>
+                    <input class="s-fb9a029" type="password" name="confirm_password" required minlength="6" placeholder="Confirm password">
+                </div>
+                <div class="s-8a77e5a">
+                    <button type="submit" class="btn btn-primary btn-sm s-4a27002">Update Password</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

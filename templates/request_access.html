@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Request Access - SentinelWP{% endblock %}
+{% block content %}
+<div class="auth-shell wide">
+    <div class="auth-card">
+        <h2>Request account access</h2>
+        <p class="s-08b2121">
+            Self-registration is disabled for enterprise deployments. Accounts are provisioned by administrators.
+            Use this form to record an access request in the security audit log.
+        </p>
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label>Requested username</label>
+                <input type="text" name="username" required>
+            </div>
+            <div class="form-group">
+                <label>Work email</label>
+                <input type="email" name="email" required>
+            </div>
+            <div class="form-group">
+                <label>Organization slug <span class="s-5d8d646">(optional)</span></label>
+                <input type="text" name="tenant_slug" placeholder="Your organization's workspace slug">
+            </div>
+            <div class="form-group">
+                <label>Justification</label>
+                <textarea name="justification" rows="3" required placeholder="Role / business need"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Submit request</button>
+            <a href="{{ url_for('login') }}" class="btn btn-secondary s-5dd2a67">Back to login</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

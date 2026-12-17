@@ -1,0 +1,99 @@
+{# Fields for a Jira / ServiceNow integration. `integ` is None when creating. #}
+{% macro integration_fields(integ=None, has_credential=False) %}
+{% set cfg = integ.config_reference if integ else {} %}
+{% set itype = integ.type if integ else 'jira' %}
+{% set auth = cfg.get('auth_type', 'basic') %}
+<div class="ig-grid">
+    {% if not integ %}
+    <div class="form-group">
+        <label for="ig-type-new">System</label>
+        <select id="ig-type-new" name="type" data-ig-type>
+            <option value="jira">Jira (Cloud, Server, Data Center)</option>
+            <option value="servicenow">ServiceNow</option>
+        </select>
+    </div>
+    {% endif %}
+    <div class="form-group{% if integ %} ig-span-2{% endif %}">
+        <label for="ig-name-{{ integ.id if integ else 'new' }}">Name</label>
+        <input id="ig-name-{{ integ.id if integ else 'new' }}" type="text" name="name" maxlength="120"
+               value="{{ integ.name if integ else '' }}" placeholder="e.g. AppSec Jira">
+    </div>
+    <div class="form-group ig-span-2">
+        <label for="ig-url-{{ integ.id if integ else 'new' }}">Base URL</label>
+        <input id="ig-url-{{ integ.id if integ else 'new' }}" type="url" name="url" required
+               pattern="https://.*" value="{{ cfg.get('url') or cfg.get('instance_url') or '' }}"
+               placeholder="https://your-company.atlassian.net or https://your-instance.service-now.com">
+    </div>
+
+    <div class="form-group" data-for="jira" {% if itype != 'jira' %}hidden{% endif %}>
+        <label for="ig-pk-{{ integ.id if integ else 'new' }}">Project key</label>
+        <input id="ig-pk-{{ integ.id if integ else 'new' }}" type="text" name="project_key" required maxlength="50"
+               pattern="[A-Za-z][A-Za-z0-9_]*" value="{{ cfg.get('project_key', '') }}" placeholder="SEC">
+    </div>
+    <div class="form-group" data-for="jira" {% if itype != 'jira' %}hidden{% endif %}>
+        <label for="ig-it-{{ integ.id if integ else 'new' }}">Issue type</label>
+        <input id="ig-it-{{ integ.id if integ else 'new' }}" type="text" name="issue_type" maxlength="60"
+               value="{{ cfg.get('issue_type', 'Bug') }}">
+    </div>
+    <div class="form-group" data-for="jira" {% if itype != 'jira' %}hidden{% endif %}>
+        <label for="ig-ct-{{ integ.id if integ else 'new' }}">Close transition <span class="ig-opt">optional</span></label>
+        <input id="ig-ct-{{ integ.id if integ else 'new' }}" type="text" name="close_transition" maxlength="60"
+               value="{{ cfg.get('close_transition', '') }}" placeholder="Default: first transition to a Done status">
+    </div>
+    <div class="form-group" data-for="jira" {% if itype != 'jira' %}hidden{% endif %}>
+        <label for="ig-cr-{{ integ.id if integ else 'new' }}">Close resolution <span class="ig-opt">optional</span></label>
+        <input id="ig-cr-{{ integ.id if integ else 'new' }}" type="text" name="close_resolution" maxlength="60"
+               value="{{ cfg.get('close_resolution', '') }}" placeholder="Done (sent only if the workflow requires it)">
+    </div>
+
+    <div class="form-group" data-for="servicenow" {% if itype != 'servicenow' %}hidden{% endif %}>
+        <label for="ig-tb-{{ integ.id if integ else 'new' }}">Table</label>
+        <input id="ig-tb-{{ integ.id if integ else 'new' }}" type="text" name="table" required maxlength="80"
+               pattern="[a-z][a-z0-9_]*" value="{{ cfg.get('table', 'incident') }}">
+        <p class="form-hint">incident, or sn_si_incident for Security Incident Response.</p>
+    </div>
+    <div class="form-group" data-for="servicenow" {% if itype != 'servicenow' %}hidden{% endif %}>
+        <label for="ig-ag-{{ integ.id if integ else 'new' }}">Assignment group <span class="ig-opt">optional</span></label>
+        <input id="ig-ag-{{ integ.id if integ else 'new' }}" type="text" name="assignment_group" maxlength="120"
+               value="{{ cfg.get('assignment_group', '') }}" placeholder="Group name or sys_id">
+    </div>
+    <div class="form-group ig-span-2" data-for="servicenow" {% if itype != 'servicenow' %}hidden{% endif %}>
+        <label for="ig-cc-{{ integ.id if integ else 'new' }}">Close code <span class="ig-opt">optional</span></label>
+        <input id="ig-cc-{{ integ.id if integ else 'new' }}" type="text" name="close_code" maxlength="80"
+               value="{{ cfg.get('close_code', '') }}" placeholder="Default: Solution provided (incident) / Resolved (security incident)">
+    </div>
+
+    <div class="form-group">
+        <label for="ig-auth-{{ integ.id if integ else 'new' }}">Authentication</label>
+        <select id="ig-auth-{{ integ.id if integ else 'new' }}" name="auth_type" data-ig-auth>
+            <option value="basic" {% if auth == 'basic' %}selected{% endif %}>Username + API token / password</option>
+            <option value="bearer" {% if auth == 'bearer' %}selected{% endif %}>Bearer token (PAT / OAuth)</option>
+        </select>
+    </div>
+    <div class="form-group" data-auth="basic" {% if auth != 'basic' %}hidden{% endif %}>
+        <label for="ig-user-{{ integ.id if integ else 'new' }}">Username</label>
+        <input id="ig-user-{{ integ.id if integ else 'new' }}" type="text" name="username" required maxlength="200"
+               autocomplete="off" value="{{ cfg.get('username', '') }}" placeholder="Jira Cloud: your account e-mail">
+    </div>
+    <div class="form-group ig-span-2">
+        <label for="ig-secret-{{ integ.id if integ else 'new' }}">API token or password</label>
+        <input id="ig-secret-{{ integ.id if integ else 'new' }}" type="password" name="secret"
+               autocomplete="new-password" {% if not has_credential %}required{% endif %}
+               placeholder="{% if has_credential %}Stored encrypted. Leave blank to keep it{% else %}Stored encrypted, never shown again{% endif %}">
+        {% if has_credential %}<p class="form-hint">Required again if you change the URL, username or authentication.</p>{% endif %}
+    </div>
+
+    <div class="ig-checks ig-span-2">
+        <label class="ig-check">
+            <input type="checkbox" name="auto_close" value="1" {% if cfg.get('auto_close') %}checked{% endif %}>
+            Close the ticket when the finding is verified, closed or marked false positive
+        </label>
+        {% if integ %}
+        <label class="ig-check">
+            <input type="checkbox" name="enabled" value="1" {% if integ.enabled %}checked{% endif %}>
+            Enabled
+        </label>
+        {% endif %}
+    </div>
+</div>
+{% endmacro %}

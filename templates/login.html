@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Login - SentinelWP{% endblock %}
+{% block content %}
+<div class="auth-shell">
+    <div class="auth-brand">
+        <div class="s-7e3123f">
+            {{ brand_logo(60, 'auth') }}
+        </div>
+        <h1>Sentinel<span class="brand-wp">WP</span></h1>
+        <p>Web &amp; Multi-CMS Security Sentinel</p>
+    </div>
+    <div class="auth-card">
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label for="login-username">Username</label>
+                <input type="text" id="login-username" name="username" required autofocus autocomplete="username" placeholder="Enter username">
+            </div>
+            <div class="form-group">
+                <label for="login-tenant">Organization slug <span class="s-5d8d646">(optional)</span></label>
+                <input type="text" id="login-tenant" name="tenant_slug" autocomplete="organization" placeholder="e.g. acme">
+                <div class="form-hint">Only needed if your username exists in more than one organization.</div>
+            </div>
+            <div class="form-group">
+                <label for="login-password">Password</label>
+                <input type="password" id="login-password" name="password" required autocomplete="current-password" placeholder="Enter password">
+            </div>
+            <button type="submit" class="btn btn-primary s-900f14f">Sign In</button>
+        </form>
+        <div class="auth-links">
+            <a href="{{ url_for('forgot_password') }}">Forgot password?</a>
+            <a class="s-ce14cb2" href="{{ url_for('request_access') }}">Request account access</a>
+        </div>
+        {% if sso_enabled %}
+        <div class="auth-divider">
+            <a href="{{ url_for('oidc_login') }}" class="btn btn-secondary s-0466783">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                Enterprise Single Sign-On (SSO)
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

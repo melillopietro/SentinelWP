@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Initial Setup - SentinelWP{% endblock %}
+{% block content %}
+<div class="auth-shell">
+    <div class="auth-brand">
+        {{ brand_logo(60, 'setup') }}
+        <h1>Sentinel<span class="brand-wp">WP</span></h1>
+        <p>Initial Setup Wizard — Create Administrator Account</p>
+    </div>
+    <ol class="wizard-steps" aria-label="Setup progress">
+        <li class="current" aria-current="step">1 · Administrator</li>
+        <li>2 · Threat intelligence</li>
+    </ol>
+    <div class="auth-card">
+        <p class="s-6faae0c">
+            Welcome to SentinelWP. Please create your primary Administrator account to secure your installation. No default credentials are used.
+        </p>
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label>Admin Username</label>
+                <input type="text" name="username" required autofocus placeholder="Choose admin username" minlength="3">
+            </div>
+            <div class="form-group">
+                <label>Admin Email</label>
+                <input type="email" name="email" required placeholder="admin@example.com">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" name="password" required placeholder="Enter strong password" minlength="6">
+            </div>
+            <div class="form-group">
+                <label>Confirm Password</label>
+                <input type="password" name="confirm_password" required placeholder="Re-enter password" minlength="6">
+            </div>
+            <button type="submit" class="btn btn-primary s-98d2ce6">Create administrator and continue</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

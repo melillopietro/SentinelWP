@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Executive Exposure Portfolio Report — SentinelWP{% endblock %}
+
+{% block content %}
+<div class="page-header s-8677744">
+    <h2>Executive Exposure Portfolio Report</h2>
+    <p>High-level board-safe overview of corporate exposure, verified coverage, critical vulnerabilities, and remediation velocity.</p>
+</div>
+
+<div class="s-c47be2f">
+    <h3 class="s-de60c2b">Executive Summary</h3>
+    <p class="s-5b89b4f">
+        SentinelWP continuously governs the corporate attack surface across <strong>{{ metrics.assets }}</strong> known assets.
+        Currently, <strong>{{ metrics.verified_assets }}</strong> assets (<strong>{{ metrics.verification_coverage_pct }}%</strong>) have cryptographically verified domain ownership, while <strong>{{ metrics.internet_facing_assets }}</strong> assets are identified as internet-facing.
+    </p>
+    <div class="s-b60ea32">
+        <div class="s-282fa78">
+            <div class="s-bb48d57">Confirmed High/P1 Exposure</div>
+            <div class="s-a0e99d0">{{ metrics.open_p1 }}</div>
+        </div>
+        <div class="s-282fa78">
+            <div class="s-bb48d57">Active CISA KEV Exposures</div>
+            <div class="s-db7c125">{{ metrics.open_kev }}</div>
+        </div>
+        <div class="s-282fa78">
+            <div class="s-bb48d57">SLA Compliance Breaches</div>
+            <div class="s-9ee4dd4">{{ metrics.sla_breaches }}</div>
+        </div>
+        <div class="s-282fa78">
+            <div class="s-bb48d57">Accepted Risk Exceptions</div>
+            <div class="s-422952b">{{ metrics.risk_accepted }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="s-f10f5a6">
+    <div class="s-151eca7">
+        <h4 class="s-bf3175b">Business Unit Distribution</h4>
+        {% if business_units %}
+        <ul class="s-919ca70">
+            {% for bu in business_units %}
+            <li class="s-5219887">
+                <span>{{ bu.name }} ({{ bu.code }})</span>
+                <span class="s-7f8443b">{{ bu.criticality }} criticality</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="s-58b17f4">No Business Units defined yet.</p>
+        {% endif %}
+    </div>
+
+    <div class="s-151eca7">
+        <h4 class="s-bf3175b">Exposure Governance &amp; Data Quality</h4>
+        <p class="s-478b11d">
+            Enterprise governance requires that all assets have designated business and technical custodians, belong to a recognized organizational unit, and maintain verifiable evidence chains.
+        </p>
+        <div class="s-b20d1a7">
+            <strong>Active Data Quality Flags:</strong> <span class="s-212c94a">{{ dq_issues | length }}</span>
+        </div>
+    </div>
+</div>
+{% endblock %}

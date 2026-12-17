@@ -1,0 +1,52 @@
+# Python & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Environment & Virtualenvs
+.venv/
+.venv*/
+venv/
+ENV/
+env/
+.env
+.env.*
+!.env.production.example
+
+# Database & Runtime Data
+data/
+!data/vulnerability_finding_titles.json
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Pytest / Cache
+.pytest_cache/
+.coverage
+htmlcov/
+celerybeat-schedule*
+tests/e2e/logs/
+tests/e2e/screenshots/
+.venv-e2e/
+*.sql
+
+# IDE & OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Zip / Archives
+*.zip
+*.tar.gz
+*.dump
+backups/
+
+# TLS Certificates
+nginx/certs/*.crt
+nginx/certs/*.key

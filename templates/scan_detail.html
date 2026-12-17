@@ -1,0 +1,398 @@
+{% extends "base.html" %}
+{% block title %}Scan {{ scan.target_url }} - SentinelWP{% endblock %}
+{% block content %}
+{% set st = scan.status.value if scan.status.value is defined else scan.status %}
+<div class="page-header scan-head">
+    <div class="scan-head-main">
+        <h2 class="scan-head-title">{{ scan.target_url }}</h2>
+        <p class="scan-head-meta">
+            <span>{{ scan.started_at|fmt_dt }}</span>
+            <span class="badge badge-info">{{ scan.scan_mode }}</span>
+            {% if st == 'completed' %}
+            <span class="coverage-chip coverage-{{ summary.coverage.state }}">{{ {'complete': 'Complete scan', 'partial': 'Partial scan', 'unreachable': 'Target unreachable'}[summary.coverage.state] }}</span>
+            <span>Duration {{ summary.duration }}</span>
+            {% endif %}
+            <span class="scan-head-id">#{{ scan.id[:8] }}</span>
+        </p>
+    </div>
+    <div class="scan-head-actions">
+        <a href="{{ url_for('download_report', scan_id=scan.id, fmt='pdf') }}" class="btn btn-primary btn-sm">PDF report</a>
+        <a href="{{ url_for('download_report', scan_id=scan.id, fmt='html') }}" class="btn btn-secondary btn-sm">HTML</a>
+        <a href="{{ url_for('download_report', scan_id=scan.id, fmt='excel') }}" class="btn btn-secondary btn-sm">Excel</a>
+        <a href="{{ url_for('download_report', scan_id=scan.id, fmt='json') }}" class="btn btn-secondary btn-sm">JSON</a>
+        <a href="{{ url_for('download_report', scan_id=scan.id, fmt='sarif') }}" class="btn btn-secondary btn-sm">SARIF</a>
+    </div>
+</div>
+
+<!-- Live Progress Bar if scan is running -->
+<div class="s-48ee8b4 {% if (scan.status.value if scan.status.value is defined else scan.status) != 'running' %}s-6b99de8{% endif %}" id="progress-container">
+    <div class="s-5c9f90e">
+        <span class="s-c54b25c" id="progress-step">Scan in progress...</span>
+        <span class="s-e3ec02a" id="progress-pct">0%</span>
+    </div>
+    <div class="s-d11312f">
+        <div class="s-1c3ea8c" id="progress-bar"></div>
+    </div>
+</div>
+
+{% if job %}
+<!-- Distributed ScanJob Lifecycle Card -->
+<div class="s-17f3c0a">
+    <div class="s-02dd147">
+        <div>
+            <h3 class="s-3247a5d">Distributed Scan Job (HA / Celery)</h3>
+            <span class="s-865c33f">Job ID: <code>{{ job.id }}</code></span>
+        </div>
+        <div class="s-01ef7fc">
+            {% set s = job.status|lower %}
+            {% if s == 'completed' %}
+                <span class="badge badge-success">Completed</span>
+            {% elif s == 'running' %}
+                <span class="badge badge-primary">Running</span>
+            {% elif s == 'queued' %}
+                <span class="badge badge-info">Queued</span>
+            {% elif s == 'retrying' %}
+                <span class="badge badge-warning">Retrying</span>
+            {% elif s == 'timed_out' %}
+                <span class="badge badge-critical">Timed Out</span>
+            {% elif s == 'cancelled' %}
+                <span class="badge badge-secondary">Cancelled</span>
+            {% elif s == 'partial' %}
+                <span class="badge badge-warning">Partial</span>
+            {% else %}
+                <span class="badge badge-critical">Failed</span>
+            {% endif %}
+
+            {% if current_user_role in ('admin', 'analyst') %}
+                {% if s in ('queued', 'running', 'retrying') %}
+                <form class="s-cccfa45" method="POST" action="{{ url_for('cancel_scan_job', job_id=job.id) }}" data-confirm="Cancel this active scan job?">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-secondary btn-sm s-670378c">Cancel Scan</button>
+                </form>
+                {% elif s in ('failed', 'timed_out', 'cancelled') %}
+                <form class="s-cccfa45" method="POST" action="{{ url_for('retry_scan_job', job_id=job.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-primary btn-sm">Retry Scan</button>
+                </form>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="s-a08ff98">
+        <div class="s-f1a135f">
+            <div class="s-5872de2">Current Step</div>
+            <div class="s-739de42">{{ job.current_step }}</div>
+        </div>
+        <div class="s-f1a135f">
+            <div class="s-5872de2">Attempt / Limit</div>
+            <div class="s-739de42">Attempt {{ job.attempt }} of {{ job.max_attempts }}</div>
+        </div>
+        <div class="s-f1a135f">
+            <div class="s-5872de2">Assigned Worker</div>
+            <div class="s-739de42">{{ job.worker_id or 'Auto-assigning' }}</div>
+        </div>
+        <div class="s-f1a135f">
+            <div class="s-5872de2">Timeline</div>
+            <div class="s-739de42">Queued: {{ job.queued_at|fmt_dt(true) }}</div>
+        </div>
+    </div>
+
+    {% if job.error_message %}
+    <div class="s-12ba071">
+        <strong>Error ({{ job.error_code or 'ERROR' }}):</strong> {{ job.error_message }}
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if coverage and coverage.state != 'complete' %}
+<div class="flash flash-warning scan-coverage-banner" role="alert" data-coverage="{{ coverage.state }}">
+    <svg class="flash-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+    <div class="flash-text">
+        {% if coverage.state == 'unreachable' %}
+        <strong class="scan-coverage-title">Target unreachable: this scan could not assess the site.</strong>
+        No HTTP response came back from {{ scan.target_url }}{% if coverage.reason_labels %} ({{ coverage.reason_labels|join('; ') }}){% endif %}.
+        No score or grade is given, WordPress status is unknown, and the asset's previous posture and open findings were left unchanged.
+        Check that the site is online and that the scanner is not blocked by a firewall or WAF, then scan again.
+        {% elif coverage.site_state == 'challenge' %}
+        <strong class="scan-coverage-title">Bot-protection challenge: this scan could not see the site.</strong>
+        {{ scan.target_url }} answered with a challenge page (CAPTCHA or JavaScript check) instead of the site, so its software, plugins and versions could not be identified.
+        No score or grade is given, WordPress status is unknown, and the asset's previous posture and open findings were left unchanged.
+        For an authorized assessment, allow-list the scanner's IP address in the bot protection, then scan again.
+        {% else %}
+        <strong class="scan-coverage-title">Partial scan: results are incomplete.</strong>
+        The scan was cut short because {{ coverage.reason_labels|join('; ') if coverage.reason_labels else 'the target stopped answering' }}.
+        {% if coverage.graded is defined and not coverage.graded %}
+        No score or grade is given: the header, TLS or plugin checks did not run, and a grade without them would look better than the site deserves. The asset keeps its previous risk score; findings that the skipped checks would have confirmed were not marked as fixed.
+        {% else %}
+        The score and grade only reflect the checks that ran; findings that the skipped checks would have confirmed were not marked as fixed.
+        {% endif %}
+        {% endif %}
+        {% if coverage.skipped_scanners %}
+        <div class="scan-coverage-skipped">Not run or cut short: {{ coverage.skipped_scanners|join(', ') }}</div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<div class="scan-overview">
+    <section class="scan-card scan-grade-card" aria-label="Risk grade">
+        <div class="grade-disc grade-disc-{{ 'na' if scan.grade in (none, '', 'N/A') else scan.grade[0]|lower }}">{{ scan.grade or 'N/A' }}</div>
+        <div class="grade-body">
+            <div class="scan-card-label">Risk score</div>
+            {% if scan.score is not none %}
+            <div class="grade-score">{{ scan.score }}<span>/100</span></div>
+            <div class="meter" role="img" aria-label="Risk score {{ scan.score }} out of 100"><span class="meter-fill {% if scan.score >= 65 %}meter-bad{% elif scan.score >= 35 %}meter-warn{% else %}meter-good{% endif %} w-pct-{{ scan.score|pct }}"></span></div>
+            <div class="scan-card-note">Lower is better</div>
+            {% else %}
+            <div class="grade-score grade-score-na">Not graded</div>
+            <div class="scan-card-note">{% if summary.coverage.site_state == 'challenge' %}Only a bot-protection challenge page was seen{% elif summary.coverage.state == 'unreachable' %}No HTTP response from the target{% else %}Checks the grade depends on did not run{% endif %}</div>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="scan-card" aria-label="Findings by severity">
+        <div class="scan-card-label">Findings by severity</div>
+        <div class="sev-total"><strong>{{ summary.action_count }}</strong> to fix · {{ summary.counts.info }} observation{{ 's' if summary.counts.info != 1 else '' }}</div>
+        {% if summary.bar %}
+        <div class="sev-bar">{% for seg in summary.bar %}<span class="sev-seg sev-{{ seg.severity }} w-pct-{{ seg.pct }}" title="{{ seg.count }} {{ seg.severity }}"></span>{% endfor %}</div>
+        {% endif %}
+        <ul class="sev-legend">
+            {% for sev in ('critical', 'high', 'medium', 'low', 'info') %}
+            <li class="{{ 'is-zero' if not summary.counts[sev] }}"><span class="sev-dot sev-{{ sev }}"></span>{{ sev|capitalize }} <strong>{{ summary.counts[sev] }}</strong></li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section class="scan-card" aria-label="Verified facts">
+        <div class="scan-card-label">What we verified</div>
+        <dl class="facts">
+            <dt>Technology stack</dt>
+            <dd>{{ summary.stack.main }}{% if summary.stack.notes %} <span class="muted">· {{ summary.stack.notes|join(', ') }}</span>{% endif %}{% if not summary.stack.wordpress and summary.stack.main not in ('Unknown', 'Not WordPress') %} <span class="muted">· not WordPress</span>{% endif %}
+                {% if summary.stack.others %}<br><span class="muted">{{ summary.stack.others|join(' · ') }}</span>{% endif %}</dd>
+            {% if summary.tls %}
+            <dt>TLS</dt>
+            <dd>{{ summary.tls.protocol or 'TLS' }} <span class="muted">· certificate until {{ summary.tls.not_after }}{% if summary.tls.days_left is not none %} ({{ summary.tls.days_left }} days){% endif %}</span></dd>
+            {% endif %}
+            <dt>Domain</dt>
+            {% set dom = summary.domain %}
+            {% if dom and dom.expires %}
+            <dd{% if dom.expiring %} class="fact-warn"{% endif %}>{% if dom.days_left < 0 %}Expired on {{ dom.expires }}{% else %}Expires {{ dom.expires }} <span class="{{ 'fact-warn-tag' if dom.expiring else 'muted' }}">{% if dom.days_left == 0 %}today{% elif dom.days_left == 1 %}tomorrow{% else %}in {{ dom.days_left }} days{% endif %}</span>{% endif %}{% if dom.registrar %} <span class="muted">· {{ dom.registrar }}</span>{% endif %}</dd>
+            {% else %}
+            <dd>{{ scan.whois_info or 'Not checked' }}</dd>
+            {% endif %}
+            <dt>Coverage</dt>
+            <dd>{% if summary.coverage.state == 'complete' %}All checks ran{% elif summary.coverage.state == 'partial' %}{% if summary.coverage.skipped_scanners %}{{ summary.coverage.skipped_scanners|length }} check{{ 's' if summary.coverage.skipped_scanners|length != 1 }} skipped{% else %}Cut short: some checks may be incomplete{% endif %}{% else %}Nothing reached the site{% endif %}</dd>
+        </dl>
+    </section>
+</div>
+
+{% if history and history.count > 1 %}
+<section class="scan-section" aria-labelledby="trend-title">
+    <h3 class="scan-section-title" id="trend-title">Posture over time <span class="count-pill">{{ history.count }} scans</span></h3>
+    <div class="trend-grid">
+        <div class="scan-card trend-chart-card">
+            <svg class="trend-svg" viewBox="0 0 {{ spark.width }} {{ spark.height }}" preserveAspectRatio="none" role="img" aria-label="Risk score of the last {{ history.points|length }} scans">
+                {% for b in spark.bands %}<rect class="trend-band trend-band-{{ b.tone }}" x="{{ spark.pad }}" y="{{ b.y }}" width="{{ spark.width - 2 * spark.pad }}" height="{{ b.h }}"/>{% endfor %}
+                {% if spark.dots|length > 1 %}<polyline class="trend-line" points="{{ spark.path }}" vector-effect="non-scaling-stroke"/>{% endif %}
+            </svg>
+            <div class="trend-dots">
+                {% for d in spark.dots %}<span class="trend-dot trend-dot-{{ d.tone }}{% if d.current %} is-current{% endif %} x-pct-{{ ((d.x / spark.width) * 100)|int }} y-pct-{{ ((d.y / spark.height) * 100)|int }}" title="{{ d.date }} · {{ d.grade }} · {{ d.score }}"></span>{% endfor %}
+            </div>
+            <div class="trend-axis"><span>{{ history.points[0].date }}</span><span>{{ history.points[-1].date }}</span></div>
+        </div>
+        <div class="scan-card trend-facts">
+            {% if history.first and history.score_change_first is not none %}
+            <div class="trend-delta {{ 'is-good' if history.score_change_first < 0 else 'is-bad' if history.score_change_first > 0 else '' }}">
+                <strong>{{ '%+g'|format(history.score_change_first) }}</strong>
+                <span>points since the first {{ history.compared_mode }} scan ({{ history.first.date }}, grade {{ history.first.grade }} → {{ scan.grade }})</span>
+            </div>
+            {% if history.previous and history.previous.id != history.first.id %}<p class="muted trend-prev">Since the previous scan: {{ trend_label(history.score_change_previous) }}.</p>{% endif %}
+            {% if history.compared_mode != scan.scan_mode %}<p class="fact-warn trend-prev">No earlier {{ scan.scan_mode }} scan: compared with a {{ history.compared_mode }} scan, which runs fewer checks.</p>{% endif %}
+            <ul class="trend-lists">
+                {% if history.resolved %}<li class="tl-fixed"><strong>{{ 'Fixed' if history.resolution_confirmed else 'No longer seen' }} ({{ history.resolved|length }})</strong>{% for t in history.resolved[:6] %}<span>{{ t }}</span>{% endfor %}</li>{% endif %}
+                {% if history.changed %}<li class="tl-changed"><strong>Improved ({{ history.changed|length }})</strong>{% for c in history.changed %}<span>{{ c.before }} → {{ c.after }}</span>{% endfor %}</li>{% endif %}
+                {% if history.new %}<li class="tl-new"><strong>New ({{ history.new|length }})</strong>{% for t in history.new[:6] %}<span>{{ t }}</span>{% endfor %}</li>{% endif %}
+                {% if history.reclassified %}<li class="tl-reclass"><strong>Now observations ({{ history.reclassified|length }})</strong>{% for t in history.reclassified[:6] %}<span>{{ t }}</span>{% endfor %}</li>{% endif %}
+            </ul>
+            {% elif scan.score is none %}
+            <p class="muted">This scan could not reach the site: it is not compared with earlier scans.</p>
+            {% else %}
+            <p class="muted">First graded scan of this site: the baseline for later scans.</p>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+{% if summary.plan %}
+<section class="scan-section" aria-labelledby="plan-title">
+    <h3 class="scan-section-title" id="plan-title">Action plan</h3>
+    <ol class="plan">
+        {% for step in summary.plan %}
+        <li class="plan-step plan-{{ step.key }}">
+            <div class="plan-head"><strong>{{ step.title }}</strong> <span class="plan-window">{{ step.window }}</span></div>
+            <p class="plan-detail">{{ step.detail }}</p>
+            <ul class="plan-items">{% for t in step['items'] %}<li>{{ t }}</li>{% endfor %}{% if step.more %}<li class="plan-more">and {{ step.more }} more in the table below</li>{% endif %}</ul>
+        </li>
+        {% endfor %}
+    </ol>
+</section>
+{% endif %}
+
+<section class="scan-section" aria-labelledby="actions-title">
+    <h3 class="scan-section-title" id="actions-title">Findings to fix <span class="count-pill">{{ summary.actions|length }}</span></h3>
+    {% if summary.actions %}
+    <div class="table-wrap">
+    <table class="findings-table">
+    <thead><tr><th>Priority</th><th>Severity</th><th>Finding</th><th>Category</th><th>Confidence</th><th><span class="sr-only">Details</span></th></tr></thead>
+    <tbody>
+    {% for f in summary.actions %}
+    {% set sev = f.severity.value if f.severity.value is defined else f.severity %}
+    <tr class="finding-row" data-toggle-row="details-{{ f.id }}">
+        {% set pcode = priority_of.get(f.id, '') %}
+        <td><span class="prio-chip prio-{{ pcode|lower }}" title="{{ {'P1': 'Fix now: within 48 hours', 'P2': 'Fix this week: within 7 days', 'P3': 'Update software: within 14 days', 'P4': 'Harden the configuration: within 30 days'}.get(pcode, '') }}">{{ pcode }}</span></td>
+        <td><span class="badge badge-{{ sev }}">{{ sev }}</span></td>
+        <td>
+            <div class="finding-title">{{ f.title }}
+                {% if f.raw_data and f.raw_data.get('kev_listed') %}<span class="badge badge-critical">CISA KEV</span>{% endif %}
+                {% if f.raw_data and f.raw_data.get('cvss_score') %}<span class="badge badge-medium">CVSS {{ f.raw_data.get('cvss_score') }}</span>{% endif %}
+            </div>
+            <div class="finding-sub">{{ f.description[:140] }}{% if f.description|length > 140 %}…{% endif %}</div>
+        </td>
+        <td class="nowrap muted">{{ f.category|category_label }}</td>
+        <td class="nowrap"><div class="conf"><span class="conf-bar"><span class="conf-fill {% if f.confidence >= 0.8 %}conf-high{% elif f.confidence >= 0.5 %}conf-mid{% else %}conf-low{% endif %} w-pct-{{ ((f.confidence * 100)|int)|pct }}"></span></span><span class="conf-val">{{ (f.confidence * 100)|int }}%</span></div></td>
+        <td class="nowrap"><button class="btn btn-secondary btn-sm" type="button" data-action="toggle-row" data-row="details-{{ f.id }}" aria-controls="details-{{ f.id }}">Details</button></td>
+    </tr>
+    {% set detail_cols = 6 %}
+    {% include "partials/finding_detail_row.html" %}
+    {% endfor %}
+    </tbody>
+    </table>
+    </div>
+    {% elif st == 'completed' and summary.coverage.state != 'unreachable' %}
+    <p class="empty-good">Nothing to fix: no critical, high, medium or low findings.</p>
+    {% else %}
+    <p class="muted">No findings.</p>
+    {% endif %}
+</section>
+
+{% if inventory and summary.coverage.state != 'unreachable' %}
+{% set wp = inventory.wordpress %}
+<section class="scan-section" aria-labelledby="inv-title">
+    <h3 class="scan-section-title" id="inv-title">Software inventory</h3>
+    <p class="scan-section-note">Platform, theme, plugins and server software identified from the site's public pages, with known vulnerabilities.</p>
+    <div class="inv-grid">
+        {% set pf = inventory.platform %}
+        <div class="inv-cards">
+        {% if pf %}
+        <div class="scan-card inv-wp {% if pf.eol %}inv-outdated{% elif pf.version %}inv-version-exposed{% else %}inv-not-detected{% endif %}">
+            <div class="scan-card-label">{{ pf.category_label }} platform</div>
+            <div class="inv-wp-version">{{ pf.name }}{% if pf.version %} {{ pf.version }}{% endif %}</div>
+            <div class="inv-wp-status">{% if pf.eol %}end of life since {{ pf.eol.since[:7] }}{% elif pf.version %}version exposed{% else %}version not disclosed{% endif %} · {% if wp.detected %}main site{% else %}not WordPress{% endif %}</div>
+            {% for e in pf.evidence[:2] %}<div class="inv-vuln muted">{{ e }}</div>{% endfor %}
+            {% for v in pf.vulns[:12] %}<div class="inv-vuln">{{ v.id }}{% if v.kev %} <span class="badge badge-critical">KEV</span>{% endif %}{% if v.fixed_in %} <span class="muted">fixed in {{ v.fixed_in }}</span>{% endif %}</div>{% endfor %}
+            {% if pf.vulns|length > 12 %}<div class="inv-vuln muted">… and {{ pf.vulns|length - 12 }} more in the findings</div>{% endif %}
+        </div>
+        {% endif %}
+        {% if wp.detected or not pf %}
+        <div class="scan-card inv-wp inv-{{ wp.status|replace(' ', '-') }}">
+            <div class="scan-card-label">WordPress core{% if wp.path %} <span class="muted">at {{ wp.path }}</span>{% endif %}</div>
+            <div class="inv-wp-version">{{ wp.version or ('hidden' if wp.detected else '—') }}</div>
+            <div class="inv-wp-status">{{ wp.status }}{% if wp.status == 'version hidden' %} · good hardening{% endif %}{% if wp.latest %} · latest {{ wp.latest }}{% endif %}</div>
+            {% for v in wp.vulns %}<div class="inv-vuln">{{ v.id }}{% if v.kev %} <span class="badge badge-critical">KEV</span>{% endif %}{% if v.fixed_in %} <span class="muted">fixed in {{ v.fixed_in }}</span>{% endif %}</div>{% endfor %}
+        </div>
+        {% endif %}
+        </div>
+        <div class="table-wrap inv-table-wrap">
+        <table class="findings-table inv-table">
+        <thead><tr><th>Component</th><th>Version</th><th>Detected from</th><th>Known vulnerabilities</th></tr></thead>
+        <tbody>
+        {% for kind, items in (('Theme', inventory.themes), ('Plugin', inventory.plugins)) %}
+        {% for i in items %}
+        <tr>
+            <td><span class="inv-kind">{{ kind }}</span> <strong>{{ i.slug }}</strong></td>
+            <td class="nowrap">{{ i.version or 'not published' }}</td>
+            <td class="muted">{{ i.source or '—' }}{% if i.confidence %} · {{ i.confidence }} confidence{% endif %}</td>
+            <td>{% for v in i.vulns %}<div>{{ v.id }}{% if v.kev %} <span class="badge badge-critical">KEV</span>{% endif %}{% if v.fixed_in %} <span class="muted">fixed in {{ v.fixed_in }}</span>{% endif %}</div>{% else %}<span class="inv-ok">none known</span>{% endfor %}</td>
+        </tr>
+        {% endfor %}
+        {% endfor %}
+        {% for t in inventory.technologies if t.name != 'WordPress' and not (pf and t.name == pf.name) %}
+        <tr>
+            <td><span class="inv-kind">{{ t.category_label }}</span> <strong>{{ t.name }}</strong></td>
+            <td class="nowrap">{{ t.version or 'not published' }}</td>
+            <td class="muted">{{ (t.evidence or ['—'])[0] }}</td>
+            <td>{% if t.eol %}<span class="badge badge-{{ t.eol.severity }}">end of life</span> <span class="muted">since {{ t.eol.since[:7] }}</span>{% endif %}
+                {% for v in t.vulns %}<div>{{ v.id }}{% if v.kev %} <span class="badge badge-critical">KEV</span>{% endif %}{% if v.fixed_in %} <span class="muted">fixed in {{ v.fixed_in }}</span>{% endif %}</div>{% endfor %}
+                {% if not t.eol and not t.vulns %}<span class="inv-ok">none known</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        {% for e in inventory.extensions %}
+        <tr>
+            <td><span class="inv-kind">{{ e.platform }} {{ e.type }}</span> <strong>{{ e.name }}</strong></td>
+            <td class="nowrap">{{ e.version or 'not published' }}</td>
+            <td class="muted">{{ e.source or '—' }}</td>
+            <td>{% for v in e.vulns %}<div>{{ v.id }}{% if v.kev %} <span class="badge badge-critical">KEV</span>{% endif %}{% if v.fixed_in %} <span class="muted">fixed in {{ v.fixed_in }}</span>{% endif %}</div>{% else %}<span class="inv-ok">no known CVE in NVD</span>{% endfor %}</td>
+        </tr>
+        {% endfor %}
+        {% if not inventory.themes and not inventory.plugins and not inventory.technologies %}
+        <tr><td colspan="4" class="muted">No platform, theme or plugin identified from the public pages.</td></tr>
+        {% endif %}
+        </tbody>
+        </table>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+{% if summary.observations %}
+<section class="scan-section" aria-labelledby="obs-title">
+    <h3 class="scan-section-title" id="obs-title">Observations <span class="count-pill">{{ summary.observations|length }}</span></h3>
+    <p class="scan-section-note">Detected technologies, passed checks and scan notes. No action required.</p>
+    <div class="table-wrap">
+    <table class="findings-table observations-table">
+    <tbody>
+    {% for f in summary.observations %}
+    <tr class="finding-row" data-toggle-row="details-{{ f.id }}">
+        <td class="obs-title">{{ f.title }}</td>
+        <td class="finding-sub">{{ f.description[:150] }}{% if f.description|length > 150 %}…{% endif %}</td>
+        <td class="nowrap muted">{{ f.category|category_label }}</td>
+        <td class="nowrap"><button class="btn btn-ghost btn-sm" type="button" data-action="toggle-row" data-row="details-{{ f.id }}" aria-controls="details-{{ f.id }}">Details</button></td>
+    </tr>
+    {% set detail_cols = 4 %}
+    {% include "partials/finding_detail_row.html" %}
+    {% endfor %}
+    </tbody>
+    </table>
+    </div>
+</section>
+{% endif %}
+
+{% if category_bars %}
+<section class="scan-section" aria-labelledby="cat-title">
+    <h3 class="scan-section-title" id="cat-title">Where the risk comes from</h3>
+    <p class="scan-section-note">Each category's share of the risk score.</p>
+    <ul class="cat-bars">
+    {% for c in category_bars %}
+        <li>
+            <span class="cat-name">{{ c.label }}</span>
+            <span class="cat-track"><span class="cat-fill sev-{{ c.max_severity }} w-pct-{{ c.pct }}"></span></span>
+            <span class="cat-count">{{ c.count }} finding{{ 's' if c.count != 1 }}</span>
+        </li>
+    {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+<!-- Delete scan -->
+<div class="s-22fd45b">
+    <form method="POST" action="{{ url_for('delete_scan', scan_id=scan.id) }}" data-confirm="Permanently delete this scan and all findings?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-danger">Delete Scan</button>
+    </form>
+</div>
+
+<div hidden data-scan-poll="{{ url_for('api_scan_status', scan_id=scan.id) }}" data-scan-status="{{ scan.status.value if scan.status.value is defined else scan.status }}"></div>
+{% endblock %}

@@ -1,0 +1,33 @@
+<tr id="details-{{ f.id }}" class="finding-details-row detail-collapsed">
+    <td colspan="{{ detail_cols|default(5) }}">
+        <div class="finding-detail">
+            <div class="finding-detail-main">
+                <h4>Description</h4>
+                <p>{{ f.description }}</p>
+                {% if f.remediation %}
+                <h4>Remediation</h4>
+                <p>{{ f.remediation }}</p>
+                {% endif %}
+                {% if f.reference %}
+                <h4>Reference</h4>
+                <p><a href="{{ f.reference }}" target="_blank" rel="noopener noreferrer">{{ f.reference }}</a></p>
+                {% endif %}
+            </div>
+            <div class="finding-detail-side">
+                {% if f.raw_data %}
+                <details>
+                    <summary>Technical evidence</summary>
+                    <pre>{{ f.raw_data|tojson(indent=2) }}</pre>
+                </details>
+                {% endif %}
+                <div class="finding-detail-actions">
+                    <a class="btn btn-secondary btn-sm" href="{{ url_for('finding_detail', finding_id=f.id) }}">Open finding</a>
+                    <form method="POST" action="{{ url_for('delete_finding', finding_id=f.id) }}" data-confirm="Delete this finding?">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </td>
+</tr>

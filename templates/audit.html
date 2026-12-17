@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Security Audit Log - SentinelWP Enterprise{% endblock %}
+{% block content %}
+<div class="page-header s-8f15e1d">
+    <div>
+        <h2>Security Audit Log</h2>
+        <p>Immutable append-only trail of all administrative, authentication, and scanning operations</p>
+    </div>
+    <a href="{{ url_for('settings', tab='audit') }}" class="btn btn-secondary btn-sm s-9152757">
+        ← Back to Administration
+    </a>
+</div>
+
+<!-- Filters Card -->
+<div class="card s-c029784">
+    <form class="s-8319ee9" method="GET" action="{{ url_for('audit_log') }}">
+        <div class="s-eb62184">
+            <label class="s-7258e7c">Actor Username</label>
+            <input class="s-0137246" type="text" name="actor" value="{{ filters.actor_username or '' }}" placeholder="Filter by username...">
+        </div>
+        <div class="s-eb62184">
+            <label class="s-7258e7c">Action</label>
+            <select class="s-0137246" name="action">
+                <option value="">All Actions</option>
+                <option value="user_login" {% if filters.action == 'user_login' %}selected{% endif %}>User Login</option>
+                <option value="user_logout" {% if filters.action == 'user_logout' %}selected{% endif %}>User Logout</option>
+                <option value="scan_started" {% if filters.action == 'scan_started' %}selected{% endif %}>Scan Started</option>
+                <option value="scan_denied" {% if filters.action == 'scan_denied' %}selected{% endif %}>Scan Denied (Guardrail)</option>
+                <option value="scan_deleted" {% if filters.action == 'scan_deleted' %}selected{% endif %}>Scan Deleted</option>
+                <option value="asset_created" {% if filters.action == 'asset_created' %}selected{% endif %}>Asset Created</option>
+                <option value="asset_updated" {% if filters.action == 'asset_updated' %}selected{% endif %}>Asset Updated</option>
+                <option value="asset_deleted" {% if filters.action == 'asset_deleted' %}selected{% endif %}>Asset Decommissioned</option>
+                <option value="scan_authorization_granted" {% if filters.action == 'scan_authorization_granted' %}selected{% endif %}>Authorization Granted</option>
+                <option value="scan_authorization_revoked" {% if filters.action == 'scan_authorization_revoked' %}selected{% endif %}>Authorization Revoked</option>
+                <option value="finding_edited" {% if filters.action == 'finding_edited' %}selected{% endif %}>Finding Triage Edited</option>
+                <option value="finding_deleted" {% if filters.action == 'finding_deleted' %}selected{% endif %}>Finding Deleted</option>
+                <option value="schedule_created" {% if filters.action == 'schedule_created' %}selected{% endif %}>Schedule Created</option>
+                <option value="schedule_deleted" {% if filters.action == 'schedule_deleted' %}selected{% endif %}>Schedule Deleted</option>
+                <option value="database_purged" {% if filters.action == 'database_purged' %}selected{% endif %}>Database Purged</option>
+                <option value="user_created" {% if filters.action == 'user_created' %}selected{% endif %}>User Created</option>
+                <option value="user_deleted" {% if filters.action == 'user_deleted' %}selected{% endif %}>User Deleted</option>
+            </select>
+        </div>
+        <div class="s-aae0403">
+            <label class="s-7258e7c">Result</label>
+            <select class="s-0137246" name="result">
+                <option value="">All Results</option>
+                <option value="success" {% if filters.result == 'success' %}selected{% endif %}>Success</option>
+                <option value="denied" {% if filters.result == 'denied' %}selected{% endif %}>Denied</option>
+                <option value="failure" {% if filters.result == 'failure' %}selected{% endif %}>Failure</option>
+            </select>
+        </div>
+        <div class="s-a76d597">
+            <button type="submit" class="btn btn-secondary btn-sm s-a8b481c">Filter</button>
+            <a href="{{ url_for('audit_log') }}" class="btn btn-secondary btn-sm s-a8b481c">Reset</a>
+        </div>
+    </form>
+</div>
+
+<!-- Audit Log Table -->
+{% if events %}
+<div class="table-wrap s-b45b276">
+<table class="s-05e3218">
+    <thead>
+        <tr class="s-102ecef">
+            <th class="s-60bde02">Timestamp (UTC)</th>
+            <th class="s-60bde02">Actor</th>
+            <th class="s-60bde02">Action</th>
+            <th class="s-60bde02">Resource</th>
+            <th class="s-60bde02">Result</th>
+            <th class="s-60bde02">Metadata &amp; Context</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for ev in events %}
+        <tr class="row-hover s-0a5ea03">
+            <td class="s-ee2667d">
+                {{ ev.created_at|fmt_dt(true) }}
+            </td>
+            <td class="s-1cd82c0">
+                {{ ev.actor_username or 'system' }}
+            </td>
+            <td class="s-c7a8223">
+                {{ ev.action }}
+            </td>
+            <td class="s-15d47cc">
+                {% if ev.resource_type %}
+                <span class="s-5872de2">{{ ev.resource_type }}:</span>
+                <span class="s-72126da">{{ ev.resource_id[:12] if ev.resource_id else '-' }}</span>
+                {% else %}
+                -
+                {% endif %}
+            </td>
+            <td class="s-60bde02">
+                {% if ev.result == 'success' %}
+                <span class="s-6d75d3c">
+                    Success
+                </span>
+                {% elif ev.result == 'denied' %}
+                <span class="s-6ddd8c2">
+                    Denied
+                </span>
+                {% else %}
+                <span class="s-f621d3a">
+                    Failure
+                </span>
+                {% endif %}
+            </td>
+            <td class="s-baf1fc9">
+                {{ ev.metadata | tojson if ev.metadata else '{}' }}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<div class="empty-state s-3485be4">
+    <p class="s-4ed29d4">No audit events found matching query.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Asset' if asset else 'Register Asset' }} - SentinelWP Enterprise{% endblock %}
+{% block content %}
+<div class="page-header s-8677744">
+    <div class="s-fdf33f2">
+        <a class="s-6fbbe30" href="{{ url_for('assets') }}">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            Back to Inventory
+        </a>
+    </div>
+    <h2>{{ 'Edit Asset Profile' if asset else 'Register New Asset' }}</h2>
+    <p>Define governance, environment, criticality, and scan policy for target</p>
+</div>
+
+<div class="card s-edff50a">
+    <form method="POST" action="{{ url_for('edit_asset', asset_id=asset.id) if asset else url_for('create_asset') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+
+        <div class="s-49f14f8">
+            <label class="s-c53d366">
+                Target URL <span class="s-497726e">*</span>
+            </label>
+            <input class="s-2436a99 {% if asset %}s-26ff675{% endif %}" type="text" name="target_url" value="{{ asset.canonical_url if asset else '' }}" placeholder="https://example.com or https://example.com/blog" required {% if asset %}readonly{% endif %}>
+            <span class="s-2f9bf68">
+                URL is automatically normalized (canonical hostname, default ports removed, subdirectory preserved).
+            </span>
+        </div>
+
+        <div class="s-7d9fade">
+            <div>
+                <label class="s-c53d366">Display Name</label>
+                <input class="s-66aaed2" type="text" name="display_name" value="{{ asset.display_name if asset else '' }}" placeholder="e.g. Corporate Blog, Customer Portal">
+            </div>
+            <div>
+                <label class="s-c53d366">Environment</label>
+                <select class="s-66aaed2" name="environment">
+                    <option value="production" {% if asset and asset.environment == 'production' %}selected{% endif %}>Production</option>
+                    <option value="staging" {% if asset and asset.environment == 'staging' %}selected{% endif %}>Staging</option>
+                    <option value="development" {% if asset and asset.environment == 'development' %}selected{% endif %}>Development</option>
+                    <option value="internal" {% if asset and asset.environment == 'internal' %}selected{% endif %}>Internal Network</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="s-7d9fade">
+            <div>
+                <label class="s-c53d366">Business Owner</label>
+                <input class="s-66aaed2" type="text" name="business_owner" value="{{ asset.business_owner if asset else '' }}" placeholder="Department or owner email">
+            </div>
+            <div>
+                <label class="s-c53d366">Technical Owner</label>
+                <input class="s-66aaed2" type="text" name="technical_owner" value="{{ asset.technical_owner if asset else '' }}" placeholder="Lead engineer or DevOps team">
+            </div>
+        </div>
+
+        <div class="s-49f14f8">
+            <label class="s-c53d366">Business Unit</label>
+            <select class="s-66aaed2" name="business_unit_id">
+                <option value="">— Unassigned —</option>
+                {% for bu in business_units|default([]) %}
+                <option value="{{ bu.id }}" {% if asset and asset.business_unit_id == bu.id %}selected{% endif %}>
+                    {{ bu.name }} ({{ bu.code }})
+                </option>
+                {% endfor %}
+            </select>
+            <span class="s-2f9bf68">
+                Maps this asset into portfolio and executive reporting by Business Unit.
+            </span>
+        </div>
+
+        <div class="s-7d9fade">
+            <div>
+                <label class="s-c53d366">Criticality</label>
+                <select class="s-66aaed2" name="criticality">
+                    <option value="critical" {% if asset and asset.criticality == 'critical' %}selected{% endif %}>Critical (Mission-Critical Tier 1)</option>
+                    <option value="high" {% if asset and asset.criticality == 'high' %}selected{% endif %}>High (Key Service Tier 2)</option>
+                    <option value="medium" {% if not asset or asset.criticality == 'medium' %}selected{% endif %}>Medium (Standard Tier 3)</option>
+                    <option value="low" {% if asset and asset.criticality == 'low' %}selected{% endif %}>Low (Non-Critical)</option>
+                </select>
+            </div>
+            <div>
+                <label class="s-c53d366">Data Classification</label>
+                <select class="s-66aaed2" name="data_classification">
+                    <option value="public" {% if asset and asset.data_classification == 'public' %}selected{% endif %}>Public</option>
+                    <option value="internal" {% if asset and asset.data_classification == 'internal' %}selected{% endif %}>Internal</option>
+                    <option value="confidential" {% if not asset or asset.data_classification == 'confidential' %}selected{% endif %}>Confidential</option>
+                    <option value="restricted" {% if asset and asset.data_classification == 'restricted' %}selected{% endif %}>Restricted / Regulated</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="s-7d9fade">
+            <div>
+                <label class="s-c53d366">Internet Exposure</label>
+                <select class="s-66aaed2" name="internet_exposure">
+                    <option value="external" {% if not asset or asset.internet_exposure == 'external' %}selected{% endif %}>External (Publicly Accessible)</option>
+                    <option value="internal" {% if asset and asset.internet_exposure == 'internal' %}selected{% endif %}>Internal (Intranet / VPN only)</option>
+                    <option value="restricted" {% if asset and asset.internet_exposure == 'restricted' %}selected{% endif %}>Restricted (IP Allowlisted)</option>
+                </select>
+            </div>
+            <div>
+                <label class="s-c53d366">Tags</label>
+                <input class="s-66aaed2" type="text" name="tags" value="{{ asset.tags if asset else '' }}" placeholder="ecommerce, marketing, legacy">
+            </div>
+        </div>
+
+        {% if not asset %}
+        <!-- Optional Initial Scan Authorization -->
+        <div class="s-8ec7562">
+            <div class="s-33e132f">
+                <input class="s-30e741d" type="checkbox" id="grant_auth" name="grant_auth" value="1" data-toggles="#auth-section">
+                <label class="s-5df99fe" for="grant_auth">
+                    Grant Active Scan Authorization Immediately
+                </label>
+            </div>
+            <div class="s-eb0d2e4" id="auth-section">
+                <div class="s-911b26a">
+                    <div>
+                        <label class="s-7258e7c">Authorization Valid Until</label>
+                        <input class="s-0137246" type="date" name="auth_valid_until">
+                    </div>
+                    <div>
+                        <label class="s-7258e7c">Request Budget Limit</label>
+                        <input class="s-0137246" type="number" name="auth_request_budget" value="1000" min="100" max="50000">
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="s-431b5bd">
+            <button type="submit" class="btn btn-primary">
+                {{ 'Save Asset Changes' if asset else 'Register Asset' }}
+            </button>
+            <a href="{{ url_for('assets') }}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

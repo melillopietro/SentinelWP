@@ -1,0 +1,347 @@
+{% extends "base.html" %}
+{% block title %}{{ finding.title }} - Finding 360 - SentinelWP{% endblock %}
+
+{% block content %}
+{% set prio_badge = {'P1': 'badge-critical', 'P2': 'badge-high', 'P3': 'badge-medium'}.get(finding.priority_band, 'badge-info') %}
+{% set status_badge = {'OPEN': 'badge-danger', 'REOPENED': 'badge-danger', 'NEW': 'badge-danger', 'IN_PROGRESS': 'badge-primary', 'ACKNOWLEDGED': 'badge-primary', 'REMEDIATED': 'badge-success', 'VERIFIED': 'badge-success', 'VERIFICATION_PENDING': 'badge-warning', 'RISK_ACCEPTED': 'badge-warning'}.get(finding.status, 'badge-info') %}
+<div class="fd-header">
+    <div class="s-3922d32">
+        <nav class="fd-crumbs" aria-label="Breadcrumb">
+            <a href="{{ url_for('findings_list') }}">&larr; Findings</a>
+            <span aria-hidden="true">/</span>
+            <span class="mono" title="Fingerprint">{{ finding.fingerprint[:12] }}</span>
+        </nav>
+        <h1 class="fd-title">{{ finding.title }}</h1>
+        <div class="fd-chips">
+            <span class="badge {{ prio_badge }} fd-chip">{{ finding.priority_band }} &middot; Score {{ finding.priority_score }}/100</span>
+            <span class="badge {{ status_badge }} fd-chip">{{ finding.status | replace('_', ' ') }}</span>
+            {% if finding.severity %}<span class="badge badge-{{ finding.severity.value if finding.severity.value is defined else finding.severity }} fd-chip">{{ finding.severity.value if finding.severity.value is defined else finding.severity }}</span>{% endif %}
+            {% if finding.kev %}<span class="badge badge-critical fd-chip">CISA KEV exploited</span>{% endif %}
+        </div>
+    </div>
+    <form method="POST" action="{{ url_for('verify_finding', finding_id=finding.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-secondary btn-sm" data-confirm="Dispatch verification scan job now?">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            Trigger Verification Scan
+        </button>
+    </form>
+</div>
+
+<!-- Lifecycle Quick Actions Bar -->
+<section class="card fd-transition" aria-labelledby="fd-transition-title">
+    <div class="section-label" id="fd-transition-title">Lifecycle state transition</div>
+    <form method="POST" action="{{ url_for('transition_finding', finding_id=finding.id) }}" class="fd-transition-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="expected_version" value="{{ finding.version }}">
+        <select name="new_status" id="fd-new-status" aria-label="Target status" required data-fp-min="{{ fp_min_justification }}">
+            <option value="">Select target status&hellip;</option>
+            <option value="ACKNOWLEDGED">Acknowledge</option>
+            <option value="IN_PROGRESS">In Progress</option>
+            <option value="REMEDIATED">Remediated</option>
+            <option value="VERIFICATION_PENDING">Request Verification</option>
+            <option value="VERIFIED">Verified</option>
+            <option value="FALSE_POSITIVE">False Positive</option>
+            <option value="CLOSED">Close</option>
+        </select>
+        <input type="text" name="comment" id="fd-transition-comment" maxlength="2000" aria-describedby="fd-comment-hint" placeholder="Transition rationale / notes&hellip;">
+        <button type="submit" class="btn btn-primary">Update Status</button>
+        <div class="form-hint" id="fd-comment-hint">Optional note, saved in the finding history.</div>
+    </form>
+</section>
+{% if finding.status == 'FALSE_POSITIVE' and finding.false_positive_reason %}
+<section class="card fd-fp-note" aria-label="False positive justification">
+    <div class="section-label">
+        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
+        False positive justification
+    </div>
+    <blockquote>{{ finding.false_positive_reason }}</blockquote>
+    <div class="meta">
+        Marked by <strong>{{ false_positive_actor or 'unknown' }}</strong>{% if finding.false_positive_at %} &middot; {{ finding.false_positive_at|fmt_dt }} UTC{% endif %}
+    </div>
+</section>
+{% endif %}
+
+<!-- Main 360 Grid -->
+<div class="fd-grid">
+    <!-- Left Column: Vulnerability & Governance -->
+    <div class="s-f22e0e6">
+        <!-- Card 1: Details & Remediation Guidance -->
+        <div class="card s-a645035">
+            <h3 class="s-9725315">Description &amp; Evidence</h3>
+            <p class="s-a84396d">
+                {{ finding.description }}
+            </p>
+            {% if finding.remediation %}
+            <div class="s-9a92969">
+                <div class="s-3648464">REMEDIATION GUIDANCE</div>
+                <div class="s-6a68048">{{ finding.remediation }}</div>
+            </div>
+            {% endif %}
+            {% if finding.reference %}
+            <div class="s-865c33f">
+                <strong>Reference:</strong> <a class="s-a805525" href="{{ finding.reference }}" target="_blank" rel="noopener noreferrer">{{ finding.reference }}</a>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Card 2: Remediation Plan & Actions -->
+        <div class="card s-a645035">
+            <div class="s-02dd147">
+                <h3 class="s-4a5911f">Remediation Governance</h3>
+                {% if remediation %}
+                <span class="s-c09ff16">
+                    Plan: {{ remediation.status }}
+                </span>
+                {% endif %}
+            </div>
+            {% if remediation %}
+            <div class="s-df0a026">
+                <strong>Owner:</strong> {{ user_names.get(remediation.owner_user_id, 'Unknown user') if remediation.owner_user_id else (remediation.owner_external or 'Unassigned') }} |
+                <strong>Target Due:</strong> {{ remediation.due_date or 'None' }}
+            </div>
+            <!-- Actions list -->
+            <div class="s-d2c171b">
+                <div class="s-df188ff">Action Items Checklist</div>
+                {% for act in remediation_actions %}
+                <div class="s-bc1b5a1">
+                    <div>
+                        <span class="s-b45dbcb">[{{ act.action_type }}]</span> {{ act.description }}
+                        <span class="s-7ae9c32">(Owner: {{ act.owner or 'Team' }})</span>
+                    </div>
+                    <span class="s-0907ca8 {% if act.status == 'completed' %}s-acd97a4{% else %}s-6a6a237{% endif %}">
+                        {{ act.status }}
+                    </span>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="s-fa7b4d4">No formal remediation plan recorded for this finding.</p>
+            <form class="s-a76d597" method="POST" action="{{ url_for('create_remediation_plan', finding_id=finding.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input class="s-6108c04" type="text" name="owner" placeholder="Remediation owner (e.g. dev-team)">
+                <input class="s-6541a8a" type="date" name="due_date" aria-label="Due date">
+                <button type="submit" class="btn btn-secondary btn-sm">Create Plan</button>
+            </form>
+            {% endif %}
+        </div>
+
+        <!-- Card 3: Risk Acceptance Governance -->
+        <div class="card s-a645035">
+            <h3 class="s-9725315">Risk Acceptance Governance</h3>
+            {% if risk_acceptance %}
+            <div class="s-bd1c3a3">
+                <div class="s-07d2b07">
+                    <div><strong>Status:</strong> <span class="s-e3ec02a {% if risk_acceptance.status == 'APPROVED' %}s-4c5cd5f{% elif risk_acceptance.status == 'EXPIRED' %}s-b0eb59c{% else %}s-6a6a237{% endif %}">{{ risk_acceptance.status }}</span></div>
+                    <div><strong>Valid Until:</strong> {{ risk_acceptance.valid_until }}</div>
+                </div>
+                <div class="s-4e420af"><strong>Requested By:</strong> {{ risk_acceptance.requested_by }}</div>
+                {% if risk_acceptance.approved_by %}
+                <div class="s-4e420af"><strong>Approved By:</strong> {{ risk_acceptance.approved_by }}</div>
+                {% endif %}
+                <div class="s-4e420af"><strong>Reason:</strong> {{ risk_acceptance.reason }}</div>
+                <div><strong>Compensating Controls:</strong> {{ risk_acceptance.compensating_controls or 'None specified' }}</div>
+
+                {% if session.get('role') == 'admin' and risk_acceptance.status == 'PENDING' %}
+                <div class="s-0efc54f">
+                    <form method="POST" action="{{ url_for('action_risk_acceptance', ra_id=risk_acceptance.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="approve">
+                        <button type="submit" class="btn btn-primary btn-sm" {% if session.get('user_id') == risk_acceptance.requested_by %}disabled title="Two-person rule: Cannot self-approve"{% endif %}>
+                            Approve Exception
+                        </button>
+                    </form>
+                    <form method="POST" action="{{ url_for('action_risk_acceptance', ra_id=risk_acceptance.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="reject">
+                        <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+                    </form>
+                    {% if session.get('user_id') == risk_acceptance.requested_by %}
+                    <span class="s-c962de1">Two-person rule: You cannot self-approve your own exception request.</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+            {% else %}
+            <p class="s-fa7b4d4">No active risk exception on this vulnerability.</p>
+            <form class="s-be26537" method="POST" action="{{ url_for('request_risk_acceptance', finding_id=finding.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input class="s-9d57d8f" type="text" name="reason" placeholder="Business rationale / justification" required>
+                <input class="s-9d57d8f" type="text" name="compensating_controls" placeholder="Compensating security controls (e.g. WAF virtual patch)">
+                <div class="s-5a5e368">
+                    <label class="s-6f62ebe" for="ra-valid-until">Exception expiry date</label>
+                    <input class="s-3e9647b" type="date" name="valid_until" required id="ra-valid-until">
+                    <button type="submit" class="btn btn-secondary btn-sm s-6d00061">Submit Exception Request</button>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+
+        <!-- Card 4: Comments & Collaboration -->
+        <div class="card s-a645035">
+            <h3 class="s-3a6caff">Analyst Notes &amp; Comments</h3>
+            <div class="s-8ac6dcb">
+                {% if not comments %}
+                <div class="s-865c33f">No comments yet.</div>
+                {% endif %}
+                {% for c in comments %}
+                <div class="s-0984ef0">
+                    <div class="s-6ee1b0a">
+                        <span class="s-c54b25c">{{ c.author_username or user_names.get(c.author_user_id, c.author_user_id) }}</span>
+                        <span class="s-5872de2">{{ c.created_at|fmt_dt }}</span>
+                    </div>
+                    <div class="s-dc3038d">{{ c.body }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            <form class="s-a76d597" method="POST" action="{{ url_for('add_finding_comment_route', finding_id=finding.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input class="s-5eab8c9" type="text" name="comment" placeholder="Add an engineering note or comment..." required>
+                <button type="submit" class="btn btn-primary btn-sm">Post</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Right Column: Scores, SLA, Observations & Ticketing -->
+    <div class="s-f22e0e6">
+        <!-- Prioritization Breakdown -->
+        <div class="card s-07da5af">
+            <h4 class="s-72bf746">Prioritization Vectors</h4>
+            <div class="s-7458072">
+                <div class="s-a3d12b9">
+                    <span class="s-5872de2">Priority Band</span>
+                    <span class="s-4f0e174">{{ finding.priority_band }}</span>
+                </div>
+                <div class="s-a3d12b9">
+                    <span class="s-5872de2">Risk Score</span>
+                    <span class="s-4af5888">{{ finding.priority_score }} / 100</span>
+                </div>
+                <div class="s-a3d12b9">
+                    <span class="s-5872de2">CVSS Base</span>
+                    <span class="s-eed0f8f">{{ finding.cvss_score if finding.cvss_score is not none else 'N/A' }}</span>
+                </div>
+                <div class="s-a3d12b9">
+                    <span class="s-5872de2">EPSS Exploit Prob.</span>
+                    <span class="s-eed0f8f">{{ "%.1f%%"|format(finding.epss_score * 100) if finding.epss_score is not none else 'N/A' }}</span>
+                </div>
+                <div class="s-a3d12b9">
+                    <span class="s-5872de2">CISA KEV</span>
+                    <span class="s-eed0f8f {% if finding.kev %}s-b0eb59c{% else %}s-5872de2{% endif %}">{{ 'YES' if finding.kev else 'No' }}</span>
+                </div>
+                <div class="s-a3d12b9">
+                    <span class="s-5872de2">Ransomware Tie</span>
+                    <span class="s-eed0f8f">{{ finding.ransomware_relevance }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLA Status Card -->
+        <div class="card s-07da5af">
+            <h4 class="s-72bf746">SLA Governance</h4>
+            <div class="s-d9729f3">
+                <div class="s-13313b1">
+                    <span class="s-5872de2">Status</span>
+                    <span class="s-e3ec02a {% if finding.sla_status == 'BREACHED' %}s-b0eb59c{% elif finding.sla_status == 'WARNING' %}s-6a6a237{% elif finding.sla_status == 'ON_TRACK' %}s-acd97a4{% elif finding.sla_status == 'PAUSED' %}s-4c5cd5f{% else %}s-5872de2{% endif %}">
+                        {{ finding.sla_status }}
+                    </span>
+                </div>
+                <div class="s-a3d12b9">
+                    <span class="s-5872de2">Due Deadline</span>
+                    <span class="s-eed0f8f">{{ finding.sla_due_at|fmt_dt if finding.sla_due_at else 'N/A' }}</span>
+                </div>
+                {% if finding.sla_paused_at %}
+                <div class="s-2db2365">
+                    Paused on {{ finding.sla_paused_at[:10] }}: {{ finding.sla_pause_reason }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- External Tickets -->
+        <div class="card s-07da5af">
+            <h4 class="s-478dd97">Tickets</h4>
+            {% for t in tickets %}
+            <div class="fd-ticket">
+                <div class="s-3922d32">
+                    <a href="{{ t.external_url }}" target="_blank" rel="noopener noreferrer" class="fd-ticket-key">{{ t.external_ticket_id }}</a>
+                    <div class="fd-ticket-meta">{{ ticket_integrations.get(t.integration_id, 'Removed integration') }}</div>
+                    <div class="fd-ticket-meta">Synced <span class="s-86abdab">{{ t.last_sync_at|fmt_dt if t.last_sync_at else 'never' }}</span></div>
+                </div>
+                <div class="s-10bbff9">
+                    {% if t.status == 'legacy' %}
+                    <span class="badge badge-secondary" title="Created by the simulated integration of an earlier version; it does not exist in the tracker.">Legacy</span>
+                    {% else %}
+                    <span class="badge {% if t.status == 'done' %}badge-success{% elif t.status == 'in_progress' %}badge-warning{% else %}badge-info{% endif %}">{{ t.status|replace('_', ' ')|title }}</span>
+                    {% endif %}
+                    {% if can_write and t.status != 'legacy' and t.integration_id in enabled_integration_ids %}
+                    <form class="s-1169661" method="POST" action="{{ url_for('sync_ticket_route', finding_id=finding.id, ticket_id=t.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-ghost btn-sm" title="Refresh status" aria-label="Refresh status of {{ t.external_ticket_id }}">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+            {% if not tickets %}
+            <p class="s-17c5073">No external tickets linked.</p>
+            {% endif %}
+            {% if can_write %}
+            {% if ticketing_integrations %}
+            <form method="POST" action="{{ url_for('create_ticket_route', finding_id=finding.id) }}" class="fd-ticket-form" data-once data-busy-label="Creating…">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label for="fd-ticket-integration" class="sr-only">Integration</label>
+                <select id="fd-ticket-integration" name="integration_id">
+                    {% for i in ticketing_integrations %}
+                    <option value="{{ i.id }}">{{ i.name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-secondary btn-sm">Create ticket</button>
+            </form>
+            {% else %}
+            <p class="form-hint s-63e775f">
+                No Jira or ServiceNow integration is enabled.
+                {% if session.get('role') == 'admin' %}<a href="{{ url_for('settings', tab='integrations') }}">Configure one</a>.{% else %}Ask an administrator to configure one.{% endif %}
+            </p>
+            {% endif %}
+            {% endif %}
+        </div>
+
+        <!-- Observation History -->
+        <div class="card s-07da5af">
+            <h4 class="s-478dd97">Scan Observations ({{ observations|length }})</h4>
+            <div class="s-df4117a">
+                {% for o in observations %}
+                <div class="s-e4e588f">
+                    <span>{{ o.observed_at|fmt_dt }}</span>
+                    <a class="s-570ee45" href="{{ url_for('scan_detail', scan_id=o.scan_id) }}">Scan #{{ o.scan_id[:8] }}</a>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Immutable Audit & State Machine History -->
+        <div class="card s-07da5af">
+            <h4 class="s-478dd97">Transition Audit History</h4>
+            <div class="s-6b6af1b">
+                {% for h in history %}
+                <div class="s-d360cd0">
+                    <div class="s-ec28a1f">
+                        <strong class="s-3c6f5e4">{{ h.action }}</strong>
+                        <span class="s-5872de2">{{ h.created_at|fmt_dt }}</span>
+                    </div>
+                    {% if h.old_status and h.new_status %}
+                    <div class="s-e8917b2">{{ h.old_status }} &rarr; {{ h.new_status }}</div>
+                    {% endif %}
+                    {% if h.comment %}
+                    <div class="s-e0086d5">"{{ h.comment }}"</div>
+                    {% endif %}
+                    <div class="s-188c104">Actor: {{ user_names.get(h.actor_user_id, h.actor_user_id) }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

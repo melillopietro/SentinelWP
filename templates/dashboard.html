@@ -1,0 +1,722 @@
+{% extends "base.html" %}
+{% block title %}Overview - SentinelWP Enterprise{% endblock %}
+{# Overview-only styles (sentinel.css, .page-dashboard) apply only to this branch, as the former page stylesheet did. #}
+{% block body_class %}{% if active_tab not in ('portfolio', 'reports') %} page-dashboard{% endif %}{% endblock %}
+{% block content %}
+<div class="workspace-header">
+    <div>
+        <h2>Security Operations Overview</h2>
+        <p>Unified security posture, portfolio governance, and executive reporting.</p>
+    </div>
+    <div class="s-3efc987">
+        <a href="{{ url_for('executive_report_export', format='pdf') }}" class="btn btn-secondary btn-sm s-9152757">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            Export Executive Report (PDF)
+        </a>
+        <a href="{{ url_for('executive_report_view') }}" target="_blank" class="btn btn-secondary btn-sm s-9152757">
+            Preview
+        </a>
+        <a href="{{ url_for('scan_history') }}" class="btn btn-primary btn-sm s-9152757">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            Launch Scan
+        </a>
+    </div>
+</div>
+
+<!-- Workspace 1 Navigation Tabs -->
+<div class="workspace-tabs">
+    <a href="{{ url_for('dashboard', tab='posture') }}" class="workspace-tab {% if active_tab == 'posture' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        Posture Overview
+    </a>
+    <a href="{{ url_for('dashboard', tab='portfolio') }}" class="workspace-tab {% if active_tab == 'portfolio' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+        Business Units &amp; Governance
+        {% if metrics and metrics.assets %}<span class="tab-badge">{{ metrics.assets }} assets</span>{% endif %}
+    </a>
+    <a href="{{ url_for('dashboard', tab='reports') }}" class="workspace-tab {% if active_tab == 'reports' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        Executive Summary
+    </a>
+</div>
+
+{% if active_tab == 'portfolio' %}
+<!-- TAB 2: BUSINESS UNITS & GOVERNANCE -->
+{% if business_units %}
+<div class="s-882eca2">
+    <span class="s-bd39ad0">Business Unit Filter:</span>
+    <a class="s-e3e5f4d {% if not selected_bu_id %}s-9881221{% else %}s-cfdd214{% endif %}" href="{{ url_for('dashboard', tab='portfolio') }}">
+        All Portfolio
+    </a>
+    {% for bu in business_units %}
+    <a class="s-e3e5f4d {% if selected_bu_id == bu.id %}s-9881221{% else %}s-cfdd214{% endif %}" href="{{ url_for('dashboard', tab='portfolio', business_unit_id=bu.id) }}">
+        {{ bu.name }} ({{ bu.code }})
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="stats-grid s-5e41448">
+    <div class="stat-card">
+        <div class="label">Total Assets</div>
+        <div class="value">{{ metrics.assets | default(0) }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Verified Ownership</div>
+        <div class="value s-5a45298">{{ metrics.verified_assets | default(0) }} <span class="s-1d5e25c">({{ metrics.verification_coverage_pct | default(0) }}%)</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Internet Facing</div>
+        <div class="value s-52df2b0">{{ metrics.internet_facing_assets | default(0) }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Critical Assets</div>
+        <div class="value s-d4f3aba">{{ metrics.critical_assets | default(0) }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Open P1 / KEV</div>
+        <div class="value s-497726e">{{ metrics.open_p1 | default(0) }} / {{ metrics.open_kev | default(0) }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">SLA Breaches</div>
+        <div class="value s-497726e">{{ metrics.sla_breaches | default(0) }}</div>
+    </div>
+</div>
+
+<div class="s-f10f5a6">
+    <div class="s-151eca7">
+        <h3 class="s-e99d71f">Ownership &amp; Governance Coverage</h3>
+        <div class="s-c7da915">
+            <div>
+                <div class="s-70b3b44">
+                    <span class="s-ce14cb2">Business Owner Assigned</span>
+                    <span class="s-eed0f8f">{{ metrics.business_owner_coverage_pct | default(0) }}%</span>
+                </div>
+                <div class="s-f34bc61">
+                    <div class="s-d4a0cb9 w-pct-{{ (metrics.business_owner_coverage_pct | default(0))|pct }}"></div>
+                </div>
+            </div>
+            <div>
+                <div class="s-70b3b44">
+                    <span class="s-ce14cb2">Technical Owner Assigned</span>
+                    <span class="s-eed0f8f">{{ metrics.technical_owner_coverage_pct | default(0) }}%</span>
+                </div>
+                <div class="s-f34bc61">
+                    <div class="s-5c17c78 w-pct-{{ (metrics.technical_owner_coverage_pct | default(0))|pct }}"></div>
+                </div>
+            </div>
+            <div>
+                <div class="s-70b3b44">
+                    <span class="s-ce14cb2">Mapped to Business Unit</span>
+                    <span class="s-eed0f8f">{{ metrics.bu_assignment_coverage_pct | default(0) }}%</span>
+                </div>
+                <div class="s-f34bc61">
+                    <div class="s-43ad9f6 w-pct-{{ (metrics.bu_assignment_coverage_pct | default(0))|pct }}"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="s-151eca7">
+        <h3 class="s-e99d71f">Organizational Units</h3>
+        {% if business_units %}
+        <ul class="s-919ca70">
+            {% for bu in business_units %}
+            <li class="s-5aea266">
+                <div>
+                    <strong>{{ bu.name }}</strong> <span class="s-7f887e3">({{ bu.code }})</span>
+                </div>
+                <span class="badge {% if bu.criticality == 'critical' %}badge-critical{% elif bu.criticality == 'high' %}badge-high{% else %}badge-info{% endif %}">
+                    {{ bu.criticality }}
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="s-58b17f4">No Business Units defined yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+{% elif active_tab == 'reports' %}
+<!-- TAB 3: EXECUTIVE SUMMARY & REPORTS -->
+<div class="s-c47be2f">
+    <div class="s-f328037">
+        <div>
+            <h3 class="s-ef52070">Executive Exposure Portfolio Summary</h3>
+            <p class="s-58b17f4">High-level board-safe overview of corporate exposure, verified coverage, critical vulnerabilities, and SLA compliance.</p>
+        </div>
+        <a href="{{ url_for('executive_report_export', format='pdf') }}" class="btn btn-primary btn-sm">
+            Download PDF
+        </a>
+        <a href="{{ url_for('executive_report_view') }}" target="_blank" class="btn btn-secondary btn-sm">
+            Open Printable Report
+        </a>
+    </div>
+
+    <p class="s-7600bfa">
+        SentinelWP continuously governs the corporate attack surface across <strong>{{ metrics.assets | default(0) }}</strong> known WordPress assets
+        with <strong>{{ metrics.open_findings | default(0) }}</strong> open findings (<strong>{{ metrics.open_critical | default(0) }}</strong> critical).
+        Currently, <strong>{{ metrics.verified_assets | default(0) }}</strong> assets (<strong>{{ metrics.verification_coverage_pct | default(0) }}%</strong>) have verified domain ownership, while <strong>{{ metrics.internet_facing_assets | default(0) }}</strong> assets are identified as internet-facing.
+        Completed scans in this workspace: <strong>{{ completed | default(0) }}</strong> / <strong>{{ total | default(0) }}</strong>.
+    </p>
+
+    <div class="s-4b37a6c">
+        <div class="s-f32cbcc">
+            <div class="s-bb48d57">Open Findings</div>
+            <div class="s-01f20e5">{{ metrics.open_findings | default(0) }}</div>
+        </div>
+        <div class="s-f32cbcc">
+            <div class="s-bb48d57">Critical Severity</div>
+            <div class="s-db7c125">{{ metrics.open_critical | default(0) }}</div>
+        </div>
+        <div class="s-f32cbcc">
+            <div class="s-bb48d57">Confirmed High/P1 Exposure</div>
+            <div class="s-a0e99d0">{{ metrics.open_p1 | default(0) }}</div>
+        </div>
+        <div class="s-f32cbcc">
+            <div class="s-bb48d57">Active CISA KEV Exposures</div>
+            <div class="s-db7c125">{{ metrics.open_kev | default(0) }}</div>
+        </div>
+        <div class="s-f32cbcc">
+            <div class="s-bb48d57">SLA Compliance Breaches</div>
+            <div class="s-9ee4dd4">{{ metrics.sla_breaches | default(0) }}</div>
+        </div>
+        <div class="s-f32cbcc">
+            <div class="s-bb48d57">Accepted Risk Exceptions</div>
+            <div class="s-422952b">{{ metrics.risk_accepted | default(0) }}</div>
+        </div>
+    </div>
+</div>
+
+{% else %}
+<!-- TAB 1: POSTURE OVERVIEW (DEFAULT) -->
+{% set open_total = (severity_counts.critical|default(0)) + (severity_counts.high|default(0)) + (severity_counts.medium|default(0)) + (severity_counts.low|default(0)) + (severity_counts.info|default(0)) %}
+<div class="s-34c0efe">
+    <button type="button" id="swp-widget-customize-btn" class="btn btn-secondary btn-sm s-9152757" data-action="dashboard-customize" aria-controls="swp-widget-customizer">
+        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h7"/></svg>
+        Customize Widgets
+    </button>
+</div>
+<div class="s-099bd7d" id="swp-widget-customizer" hidden>
+    <div class="s-2375a0d">
+        <div>
+            <h3 class="s-16e1b9c">Dashboard Widgets</h3>
+            <p class="s-bdb5bf2">Toggle cards for this browser. Defaults stay on; optional widgets can be enabled anytime.</p>
+        </div>
+        <div class="s-a76d597">
+            <button type="button" class="btn btn-secondary btn-sm" data-action="dashboard-reset-widgets">Reset defaults</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="dashboard-customize">Done</button>
+        </div>
+    </div>
+    <div class="s-fd9739e" id="swp-widget-customizer-list"></div>
+</div>
+
+{% macro tone(grade) -%}
+{%- set l = (grade or '')[:1]|lower -%}{{ l if l in ('a', 'b', 'c', 'd') else ('f' if l in ('e', 'f') else 'na') }}
+{%- endmacro %}
+{% macro delta(change, unit='') -%}
+{%- if change is not none and change != 0 -%}<span class="pf-delta {{ 'is-good' if change < 0 else 'is-bad' if change > 0 else 'is-flat' }}">{{ '▼' if change < 0 else '▲' if change > 0 else '■' }} {{ '%g'|format(change|abs) }}{{ unit }}</span>{%- endif -%}
+{%- endmacro %}
+{% set pf = portfolio %}
+{% if pf and pf.sites %}
+<section class="pf-hero" aria-label="Portfolio posture">
+    <div class="pf-hero-main">
+        <div class="pf-disc pf-tone-{{ pf.tone }}" role="img" aria-label="Portfolio grade {{ pf.grade }}">
+            <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="pf-disc-track" cx="60" cy="60" r="52"/><circle class="pf-disc-arc pf-arc-{{ ((100 - (pf.score or 100))|round(0)|int)|pct }}" cx="60" cy="60" r="52" pathLength="100"/></svg>
+            <div class="pf-disc-text"><b>{{ pf.grade }}</b><small>{{ pf.score if pf.score is not none else '—' }} / 100</small></div>
+        </div>
+        <div class="pf-hero-copy">
+            <div class="pf-kicker">Portfolio security posture</div>
+            <h3 class="pf-headline">
+                {% if pf.score is none %}No site could be assessed yet
+                {% elif pf.critical_high %}{{ pf.critical_high }} critical or high issue{{ 's' if pf.critical_high != 1 }} need{{ 's' if pf.critical_high == 1 }} attention
+                {% elif pf.to_fix %}No critical issues · {{ pf.to_fix }} hardening item{{ 's' if pf.to_fix != 1 }} left
+                {% else %}All sites clean{% endif %}
+            </h3>
+            <p class="pf-sub">{{ pf.sites_count }} site{{ 's' if pf.sites_count != 1 }} monitored{% if pf.unreachable %} · <span class="pf-warn">{{ pf.unreachable }} unreachable at last scan</span>{% endif %} · last scan {{ pf.last_scan }}</p>
+            <div class="pf-chips">
+                {% if pf.change is not none %}<span class="pf-chip">{{ delta(pf.change, ' pts') }} since tracking began</span>{% endif %}
+                <span class="pf-chip"><b>{{ pf.to_fix }}</b> to fix</span>
+                <span class="pf-chip"><b>{{ total }}</b> scans</span>
+            </div>
+        </div>
+    </div>
+    <div class="pf-hero-chart">
+        <div class="pf-chart-head"><span>Average risk score</span><span class="muted">lower is better</span></div>
+        {% if pf.trend|length > 1 %}
+        <svg class="pf-area" viewBox="0 0 {{ pf.chart.width }} {{ pf.chart.height }}" preserveAspectRatio="none" role="img" aria-label="Portfolio risk score over the last {{ pf.trend|length }} scans">
+            <defs><linearGradient id="pfFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="pf-fill-top"/><stop offset="1" class="pf-fill-bottom"/></linearGradient></defs>
+            <line class="pf-grid" x1="0" x2="{{ pf.chart.width }}" y1="{{ pf.chart.height * 0.25 }}" y2="{{ pf.chart.height * 0.25 }}"/>
+            <line class="pf-grid" x1="0" x2="{{ pf.chart.width }}" y1="{{ pf.chart.height * 0.5 }}" y2="{{ pf.chart.height * 0.5 }}"/>
+            <line class="pf-grid" x1="0" x2="{{ pf.chart.width }}" y1="{{ pf.chart.height * 0.75 }}" y2="{{ pf.chart.height * 0.75 }}"/>
+            <path class="pf-area-fill" d="{{ pf.chart.area }}"/>
+            <polyline class="pf-area-line" points="{{ pf.chart.line }}" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <div class="pf-chart-axis"><span>{{ pf.trend[0].date }}</span><span>{{ pf.trend[-1].date }}</span></div>
+        {% else %}
+        <p class="pf-chart-empty">The trend appears after the second scan.</p>
+        {% endif %}
+    </div>
+</section>
+{% endif %}
+
+<div class="swp-widget" data-widget-id="kpi_strip">
+<div class="pf-kpis">
+    <a class="pf-kpi pf-kpi-sites" href="{{ url_for('assets') }}">
+        <span class="pf-kpi-ico"><svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0zM3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 010 18M12 3a15 15 0 000 18"/></svg></span>
+        <span class="pf-kpi-label">Sites</span>
+        <span class="pf-kpi-value">{{ pf.sites_count if pf else 0 }}</span>
+        <span class="pf-kpi-hint">{% if pf and pf.attention %}{{ pf.attention }} need attention{% else %}all on track{% endif %}</span>
+    </a>
+    <a class="pf-kpi pf-kpi-fix" href="{{ url_for('findings_list') }}">
+        <span class="pf-kpi-ico"><svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.42 15.17L17.25 21A2.65 2.65 0 0021 17.25l-5.88-5.88M11.42 15.17l2.5-3.03c.3-.36.71-.6 1.16-.73.56-.16 1.18-.2 1.77-.1a4.5 4.5 0 004.44-6.42l-2.77 2.77a2 2 0 01-2.83-2.83l2.77-2.77a4.5 4.5 0 00-6.33 5.25c.1.42-.02.88-.35 1.19l-8.1 7.08a2.25 2.25 0 103.18 3.18l5.56-6.36"/></svg></span>
+        <span class="pf-kpi-label">Issues to fix</span>
+        <span class="pf-kpi-value">{{ pf.to_fix if pf else 0 }}</span>
+        <span class="pf-kpi-hint">latest scan of each site</span>
+    </a>
+    <a class="pf-kpi pf-kpi-crit" href="{{ url_for('findings_list', tab='critical', severity='critical') }}">
+        <span class="pf-kpi-ico"><svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg></span>
+        <span class="pf-kpi-label">Critical &amp; high</span>
+        <span class="pf-kpi-value">{{ (severity_counts.critical|default(0)) + (severity_counts.high|default(0)) }}</span>
+        <span class="pf-kpi-hint">{{ severity_counts.critical|default(0) }} critical · {{ severity_counts.high|default(0) }} high open</span>
+    </a>
+    <a class="pf-kpi pf-kpi-scans" href="{{ url_for('scan_history') }}">
+        <span class="pf-kpi-ico"><svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg></span>
+        <span class="pf-kpi-label">Scans</span>
+        <span class="pf-kpi-value">{{ total }}</span>
+        <span class="pf-kpi-hint">{{ completed }} completed</span>
+    </a>
+</div>
+</div>
+
+{% if pf and pf.sites %}
+<section class="swp-widget pf-sites-wrap" data-widget-id="sites" aria-labelledby="pf-sites-title">
+    <div class="pf-section-head">
+        <h3 id="pf-sites-title">Your sites</h3>
+        <a href="{{ url_for('assets') }}" class="pf-link">All assets →</a>
+    </div>
+    <div class="pf-sites">
+        {% for site in pf.sites %}
+        <a class="pf-site pf-tone-{{ site.tone }}" href="{{ url_for('scan_detail', scan_id=site.scan_id) }}">
+            <div class="pf-site-top">
+                {% if site.asset_id %}<img class="pf-site-fav" src="{{ url_for('asset_favicon', asset_id=site.asset_id) }}" alt="" loading="lazy" width="20" height="20" data-hide-on-error>{% endif %}
+                <div class="pf-site-name"><strong>{{ site.name }}</strong><span>{{ site.wordpress }} · {{ site.mode }} · {{ site.when }}</span></div>
+                <div class="pf-site-grade">{{ site.grade }}</div>
+            </div>
+            <div class="pf-site-mid">
+                <div class="pf-site-score">
+                    {% if site.score is not none %}<b>{{ '%g'|format(site.score) }}</b><small>/100</small>{% else %}<b class="pf-na">N/A</b>{% endif %}
+                    {{ delta(site.change) }}
+                </div>
+                {% if site.spark.line and site.scans > 1 %}
+                <svg class="pf-spark" viewBox="0 0 {{ site.spark.width }} {{ site.spark.height }}" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="pf-spark-fill" d="{{ site.spark.area }}"/>
+                    <polyline class="pf-spark-line" points="{{ site.spark.line }}" vector-effect="non-scaling-stroke"/>
+                </svg>
+                {% endif %}
+            </div>
+            {% if not site.reachable %}
+            <div class="pf-site-note pf-warn">Unreachable at the last scan{% if site.last_grade %} · last grade {{ site.last_grade }} ({{ '%g'|format(site.last_score) }}){% endif %}</div>
+            {% endif %}
+            {% if site.to_fix %}
+            <div class="pf-site-bar">{% for seg in site.bar %}<span class="sev-seg sev-{{ seg.severity }} w-pct-{{ seg.pct }}"></span>{% endfor %}</div>
+            <div class="pf-site-counts">
+                {% for sev in ('critical', 'high', 'medium', 'low') %}{% if site.counts[sev] %}<span><i class="sev-dot sev-{{ sev }}"></i>{{ site.counts[sev] }} {{ sev }}</span>{% endif %}{% endfor %}
+            </div>
+            {% elif site.reachable %}
+            <div class="pf-site-note pf-good">Nothing to fix</div>
+            {% endif %}
+            {% if site.first_change is not none and site.scans > 1 %}
+            <div class="pf-site-foot">{{ site.scans }} scans · {% if site.first_change < 0 %}improved {{ '%g'|format(-site.first_change) }} pts{% elif site.first_change > 0 %}worsened {{ '%g'|format(site.first_change) }} pts{% else %}unchanged{% endif %} since the first {{ site.compared_mode }} scan</div>
+            {% else %}
+            <div class="pf-site-foot">{{ site.scans }} scan{{ 's' if site.scans != 1 }}{% if site.reachable %} · first {{ site.mode }} scan: the baseline for this mode{% endif %}</div>
+            {% endif %}
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<div class="swp-analytics">
+    <div class="swp-panel swp-widget" data-widget-id="severity_donut">
+        {% set sc = severity_counts %}
+        {% set to_fix = (sc.critical|default(0)) + (sc.high|default(0)) + (sc.medium|default(0)) + (sc.low|default(0)) %}
+        {% set sev_max = [sc.critical|default(0), sc.high|default(0), sc.medium|default(0), sc.low|default(0), 1]|max %}
+        <div class="swp-panel-head">
+            <div>
+                <h3>Exposure by Severity</h3>
+                <p>Open findings on all sites</p>
+            </div>
+            <span class="swp-chip">Live</span>
+        </div>
+        <div class="viz-hero">
+            <span class="viz-hero-n">{{ to_fix }}</span>
+            <span class="viz-hero-t">to fix<br><small>{{ open_total }} open in total</small></span>
+        </div>
+        <ul class="viz-rows" aria-label="Open findings by severity">
+            {% for key, label, url in [('critical', 'Critical', url_for('findings_list', tab='critical', severity='critical')), ('high', 'High', url_for('findings_list', severity='high')), ('medium', 'Medium', url_for('findings_list', severity='medium')), ('low', 'Low', url_for('findings_list', severity='low'))] %}
+            {% set n = sc[key]|default(0) %}
+            <li>
+                <a class="viz-row{% if not n %} is-zero{% endif %}" href="{{ url }}" title="{{ n }} open {{ label|lower }} finding{{ 's' if n != 1 }}{% if to_fix %} · {{ (n * 100 / to_fix)|round|int }}% of those to fix{% endif %}">
+                    <span class="viz-row-label"><span class="sev-dot sev-{{ key }}" aria-hidden="true"></span>{{ label }}</span>
+                    <span class="viz-track"><span class="viz-bar sev-{{ key }} w-pct-{{ (n * 100 / sev_max)|pct }}"></span></span>
+                    <span class="viz-row-n">{{ n }}</span>
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        <a class="viz-foot" href="{{ url_for('findings_list', severity='info') }}">
+            <span class="sev-dot sev-info" aria-hidden="true"></span>{{ sc.info|default(0) }} informational: observations, no action needed <span aria-hidden="true">→</span>
+        </a>
+    </div>
+    <div class="swp-panel swp-widget" data-widget-id="top_risk_assets">
+        <div class="swp-panel-head">
+            <div>
+                <h3>Highest Risk Assets</h3>
+                <p>Top 5 by risk score — favicon + drill-down</p>
+            </div>
+            <span class="swp-chip">Risk 0–100</span>
+        </div>
+        <div class="swp-asset-list">
+            {% if top_vulnerable_sites %}
+            {% for site in top_vulnerable_sites %}
+            <a class="swp-asset-row" href="{% if site.asset_id %}{{ url_for('asset_detail', asset_id=site.asset_id) }}{% else %}#{% endif %}">
+                {% if site.asset_id %}
+                <img class="swp-favicon" src="{{ url_for('asset_favicon', asset_id=site.asset_id) }}" alt="" loading="lazy" width="22" height="22" data-hide-on-error>
+                {% else %}
+                <span class="swp-favicon s-a0a60ba"></span>
+                {% endif %}
+                <div class="meta">
+                    <div class="name">{{ site.name }}</div>
+                    <div class="sub">Grade {{ site.grade or 'N/A' }}</div>
+                    <div class="swp-asset-bar"><span class="{% if site.score >= 70 %}s-047b234{% elif site.score >= 40 %}s-15dd949{% else %}s-e80400c{% endif %} w-pct-{{ ([site.score, 100]|min)|pct }}"></span></div>
+                </div>
+                <div class="score {% if site.score >= 70 %}s-497726e{% elif site.score >= 40 %}s-52df2b0{% else %}s-7c7ba87{% endif %}">{{ site.score|round(0)|int }}</div>
+            </a>
+            {% endfor %}
+            {% else %}
+            <p class="s-927aa6a">No scored assets yet.</p>
+            {% endif %}
+        </div>
+        <div class="swp-chart-box s-175a5f9"{% if top_vulnerable_sites %} hidden{% endif %}>
+            <canvas id="topSitesBarChart" aria-label="Top vulnerable assets chart"></canvas>
+        </div>
+    </div>
+    <div class="swp-panel swp-widget" data-widget-id="top_categories">
+        <div class="swp-panel-head">
+            <div>
+                <h3>Top Risk Categories</h3>
+                <p>Finding classes with the most open issues to fix</p>
+            </div>
+            <span class="swp-chip">Top 5</span>
+        </div>
+        {% if top_categories %}
+        <ul class="viz-legend" aria-label="Severity colours">
+            {% for key in ['critical', 'high', 'medium', 'low'] %}<li><span class="sev-dot sev-{{ key }}" aria-hidden="true"></span>{{ key|capitalize }}</li>{% endfor %}
+        </ul>
+        <ul class="viz-cats">
+            {% for c in top_categories %}
+            <li>
+                <a class="viz-cat" href="{{ url_for('findings_list', category=c.slug) }}" title="{{ c.label }}: {{ c.mix }}">
+                    <span class="viz-cat-head"><span class="viz-cat-label">{{ c.label }}</span><span class="viz-row-n">{{ c.count }}</span></span>
+                    <span class="viz-stack w-pct-{{ c.pct|pct }}">{% for seg in c.segments %}<span class="viz-seg sev-{{ seg.severity }} w-pct-{{ seg.pct|pct }}"></span>{% endfor %}</span>
+                    <span class="sr-only">{{ c.mix }}</span>
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="viz-empty">No open issues to fix: only informational findings remain.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Optional / add-later widgets -->
+<div class="swp-optional-row">
+    <div class="swp-panel swp-widget" data-widget-id="sla_kev" hidden>
+        <div class="swp-panel-head">
+            <div>
+                <h3>SLA &amp; KEV Spotlight</h3>
+                <p>Priority exposures requiring executive attention</p>
+            </div>
+            <span class="swp-chip">Optional</span>
+        </div>
+        <div class="s-8aed95a">
+            <a class="s-edc9d56" href="{{ url_for('findings_list', tab='sla', sla_status='BREACHED') }}">
+                <div class="s-801d7f6">SLA Breaches</div>
+                <div class="s-c6bcfe9">{{ metrics.sla_breaches | default(0) }}</div>
+            </a>
+            <a class="s-edc9d56" href="{{ url_for('findings_list', kev='1') }}">
+                <div class="s-801d7f6">CISA KEV</div>
+                <div class="s-c482b95">{{ metrics.open_kev | default(0) }}</div>
+            </a>
+            <a class="s-c2ba9e1" href="{{ url_for('findings_list', priority_band='P1') }}">
+                <div class="s-801d7f6">Open P1</div>
+                <div class="s-ba37a13">{{ metrics.open_p1 | default(0) }}</div>
+            </a>
+        </div>
+    </div>
+    <div class="swp-panel swp-widget" data-widget-id="grade_mix" hidden>
+        <div class="swp-panel-head">
+            <div>
+                <h3>Grade Distribution</h3>
+                <p>Completed scan grades across the portfolio</p>
+            </div>
+            <span class="swp-chip">Optional</span>
+        </div>
+        <div class="swp-chart-box s-f889cd2">
+            <canvas id="gradeMixChart" aria-label="Grade distribution chart"></canvas>
+        </div>
+    </div>
+    <div class="swp-panel swp-widget" data-widget-id="portfolio_coverage" hidden>
+        <div class="swp-panel-head">
+            <div>
+                <h3>Portfolio Coverage</h3>
+                <p>Ownership and verification completeness</p>
+            </div>
+            <span class="swp-chip">Optional</span>
+        </div>
+        <div class="swp-cov-row">
+            <div class="top"><span>Verified ownership</span><strong>{{ metrics.verification_coverage_pct | default(0) }}%</strong></div>
+            <div class="swp-cov-track"><span class="w-pct-{{ (metrics.verification_coverage_pct | default(0))|pct }}"></span></div>
+        </div>
+        <div class="swp-cov-row">
+            <div class="top"><span>Business owner</span><strong>{{ metrics.business_owner_coverage_pct | default(0) }}%</strong></div>
+            <div class="swp-cov-track"><span class="s-e80400c w-pct-{{ (metrics.business_owner_coverage_pct | default(0))|pct }}"></span></div>
+        </div>
+        <div class="swp-cov-row">
+            <div class="top"><span>Technical owner</span><strong>{{ metrics.technical_owner_coverage_pct | default(0) }}%</strong></div>
+            <div class="swp-cov-track"><span class="s-1f8d1eb w-pct-{{ (metrics.technical_owner_coverage_pct | default(0))|pct }}"></span></div>
+        </div>
+        <div class="swp-cov-row">
+            <div class="top"><span>Business unit mapped</span><strong>{{ metrics.bu_assignment_coverage_pct | default(0) }}%</strong></div>
+            <div class="swp-cov-track"><span class="s-15dd949 w-pct-{{ (metrics.bu_assignment_coverage_pct | default(0))|pct }}"></span></div>
+        </div>
+    </div>
+    <div class="swp-panel swp-widget" data-widget-id="auth_posture" hidden>
+        <div class="swp-panel-head">
+            <div>
+                <h3>Authorization Posture</h3>
+                <p>Scan authorization status across assets</p>
+            </div>
+            <span class="swp-chip">Optional</span>
+        </div>
+        <div class="s-4e330d8">
+            <div class="s-b854b69">
+                <div class="s-7491483">Authorized</div>
+                <div class="s-baeb03f">{{ auth_posture.authorized | default(0) }}</div>
+            </div>
+            <div class="s-b854b69">
+                <div class="s-7491483">Expired</div>
+                <div class="s-6d5a894">{{ auth_posture.expired | default(0) }}</div>
+            </div>
+            <div class="s-b854b69">
+                <div class="s-7491483">Unauthorized</div>
+                <div class="s-012945f">{{ auth_posture.unauthorized | default(0) }}</div>
+            </div>
+            <div class="s-b854b69">
+                <div class="s-7491483">Pending</div>
+                <div class="s-a8c52d4">{{ auth_posture.pending | default(0) }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% set swp_dashboard_data = {
+    "sites": top_vulnerable_sites | default([]),
+    "trend": (monitoring.historical_risk_trend if monitoring else []) | default([]),
+    "grades": grade_distribution | default({}),
+    "widgetCatalog": widget_catalog | default([]),
+    "widgetDefaults": widget_defaults | default([]),
+    "urls": {
+        "asset": url_for('asset_detail', asset_id='__ID__'),
+        "findings": url_for('findings_list')
+    }
+} %}
+<script type="application/json" id="swp-dashboard-data">{{ swp_dashboard_data | tojson }}</script>
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}?v=4.4.1" defer></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}?v={{ app_version }}" defer></script>
+
+{% if monitoring %}
+<div class="swp-monitor swp-widget" data-widget-id="monitoring_health">
+    <div class="swp-monitor-head">
+        <div>
+            <h3>Continuous Monitoring Health</h3>
+            <span>Operational pulse — click any metric to drill down</span>
+        </div>
+        <a href="{{ url_for('scan_history', tab='schedules') }}" class="btn btn-secondary btn-sm">Manage Schedules</a>
+    </div>
+    <div class="swp-monitor-grid">
+        <a class="swp-mcard" href="{{ url_for('assets', monitoring='enabled') }}">
+            <div class="top"><span class="ico"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg></span><span class="go">Open →</span></div>
+            <div class="lbl">Monitored Assets</div>
+            <div class="val">{{ monitoring.monitored_assets | default(0) }}</div>
+        </a>
+        <a class="swp-mcard" href="{{ url_for('assets', monitoring='paused') }}">
+            <div class="top"><span class="ico s-52df2b0"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></span><span class="go">Open →</span></div>
+            <div class="lbl">Paused</div>
+            <div class="val s-52df2b0">{{ monitoring.paused_assets | default(0) }}</div>
+        </a>
+        <a class="swp-mcard" href="{{ url_for('assets', monitoring='attention') }}">
+            <div class="top"><span class="ico s-497726e"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg></span><span class="go">Open →</span></div>
+            <div class="lbl">Need Attention</div>
+            <div class="val s-497726e">{{ monitoring.assets_needing_attention | default(0) }}</div>
+        </a>
+        <a class="swp-mcard" href="{{ url_for('findings_list', tab='critical', severity='critical') }}">
+            <div class="top"><span class="ico s-d4f3aba"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg></span><span class="go">Open →</span></div>
+            <div class="lbl">Critical Findings</div>
+            <div class="val s-497726e">{{ monitoring.critical_findings | default(0) }}</div>
+        </a>
+        <a class="swp-mcard" href="{{ url_for('findings_list', severity='high') }}">
+            <div class="top"><span class="ico s-52df2b0"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></span><span class="go">Open →</span></div>
+            <div class="lbl">High Findings</div>
+            <div class="val s-52df2b0">{{ monitoring.high_findings | default(0) }}</div>
+        </a>
+        <a class="swp-mcard" href="{{ url_for('findings_list', window='24h') }}">
+            <div class="top"><span class="ico s-497726e"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></span><span class="go">Open →</span></div>
+            <div class="lbl">New (24h)</div>
+            <div class="val s-497726e">{{ monitoring.newly_discovered_last_24h | default(0) }}</div>
+        </a>
+        <a class="swp-mcard" href="{{ url_for('findings_list', tab='remediation') }}">
+            <div class="top"><span class="ico s-5a45298"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></span><span class="go">Open →</span></div>
+            <div class="lbl">Resolved (24h)</div>
+            <div class="val s-5a45298">{{ monitoring.resolved_last_24h | default(0) }}</div>
+        </a>
+        <a class="swp-mcard" href="{{ url_for('assets', monitoring='failed') }}">
+            <div class="top"><span class="ico{% if monitoring.scan_failures_last_24h | default(0) > 0 %} s-497726e{% endif %}"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></span><span class="go">Open →</span></div>
+            <div class="lbl">Scan Failures (24h)</div>
+            <div class="val{% if monitoring.scan_failures_last_24h | default(0) > 0 %} s-497726e{% endif %}">{{ monitoring.scan_failures_last_24h | default(0) }}</div>
+        </a>
+        {% if monitoring.intel_freshness_seconds is not none %}
+        <a class="swp-mcard" href="{{ url_for('vuln_intel_dashboard') }}">
+            <div class="top"><span class="ico {% if (monitoring.intel_freshness_seconds | default(0)) > 86400 %}s-52df2b0{% else %}s-5a45298{% endif %}"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg></span><span class="go">Open →</span></div>
+            <div class="lbl">Intel Freshness</div>
+            {% set hrs = (monitoring.intel_freshness_seconds / 3600) | round(1) %}
+            <div class="val {% if (monitoring.intel_freshness_seconds | default(0)) > 86400 %}s-52df2b0{% else %}s-5a45298{% endif %}">{{ hrs }}h</div>
+        </a>
+        {% endif %}
+        <a class="swp-mcard" href="{{ url_for('scan_history', status='failed') }}">
+            <div class="top"><span class="ico"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg></span><span class="go">Open →</span></div>
+            <div class="lbl">Failed Scans</div>
+            <div class="val">View</div>
+        </a>
+    </div>
+    {% if monitoring.historical_risk_trend %}
+    <div class="swp-trend-wrap">
+        <div class="s-5c9f90e">
+            <div class="s-5ceff55">7-Day Portfolio Risk Trend</div>
+            <div class="s-7491483">Daily average risk score</div>
+        </div>
+        <div class="swp-chart-box">
+            <canvas id="riskTrendChart" aria-label="Seven day risk trend"></canvas>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<div class="swp-widget" data-widget-id="recent_scans">
+<div class="pf-section-head">
+    <h3>Recent scans</h3>
+</div>
+
+{% if scans %}
+<div class="table-wrap">
+<table id="scans-table" class="pf-scans-table">
+<thead>
+    <tr>
+        <th>Target</th>
+        <th>Score</th>
+        <th>Grade</th>
+        <th>WordPress / Version</th>
+        <th>Status</th>
+        <th>Date</th>
+        <th>Mode</th>
+        <th class="s-54c2afb">Actions</th>
+    </tr>
+    <tr class="filter-row s-48f04eb">
+        <th class="s-8c20179"><input class="s-dbf88e1" type="text" data-col="0" placeholder="Filter target..."></th>
+        <th class="s-8c20179"><input class="s-6e9dfcc" type="text" data-col="1" placeholder="Score..."></th>
+        <th class="s-8c20179">
+            <select class="s-fba9128" data-col="2">
+                <option value="">All</option>
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C">C</option>
+                <option value="D">D</option>
+                <option value="E">E</option>
+                <option value="F">F</option>
+            </select>
+        </th>
+        <th class="s-8c20179">
+            <select class="s-fba9128" data-col="3">
+                <option value="">All</option>
+                <option value="WP">WP Only</option>
+                <option value="Not WordPress">Not WP</option>
+            </select>
+        </th>
+        <th class="s-8c20179">
+            <select class="s-fba9128" data-col="4">
+                <option value="">All</option>
+                <option value="completed">Completed</option>
+                <option value="running">Running</option>
+                <option value="failed">Failed</option>
+                <option value="pending">Pending</option>
+            </select>
+        </th>
+        <th class="s-8c20179"><input class="s-6e9dfcc" type="text" data-col="5" placeholder="Filter date..."></th>
+        <th class="s-8c20179">
+            <select class="s-fba9128" data-col="6">
+                <option value="">All</option>
+                <option value="passive">Passive</option>
+                <option value="safe-active">Safe-active</option>
+                <option value="full">Full</option>
+            </select>
+        </th>
+        <th class="s-fb383dc">
+            <button type="button" data-action="clear-table-filters" class="btn btn-secondary btn-sm s-e053a92">Reset</button>
+        </th>
+    </tr>
+</thead>
+<tbody>
+{% for s in scans[:12] %}
+<tr>
+    <td>
+        {% set fav_aid = scan_asset_ids.get(s.id) if scan_asset_ids is defined else none %}
+        <span class="target-cell">{% if fav_aid %}<img class="swp-favicon-inline" src="{{ url_for('asset_favicon', asset_id=fav_aid) }}" alt="" loading="lazy" width="16" height="16" data-hide-on-error>{% endif %}<a href="{{ url_for('scan_detail', scan_id=s.id) }}" title="{{ s.target_url }}">{{ s.target_url|replace('https://', '')|replace('http://', '') }}</a></span>
+    </td>
+    <td class="pf-score-cell">{{ s.score if s.score is not none else '-' }} {{ delta(scan_changes.get(s.id)) if scan_changes else '' }}</td>
+    <td>
+        {% if s.grade %}
+        <span class="badge {{ s.grade|grade_badge }}"{% if s.grade == 'N/A' %} title="No grade: the target did not answer, answered with a bot-protection challenge, or the checks the grade depends on did not run"{% endif %}>{{ s.grade }}</span>
+        {% else %}-{% endif %}
+    </td>
+    <td>
+        {% if s.is_wordpress %}
+            <span class="badge badge-info">{% if s.wp_version and s.wp_version not in ('Unknown', 'Not WordPress') %}WP {{ s.wp_version }}{% else %}WordPress{% endif %}</span>
+        {% elif s.grade == 'N/A' %}
+            <span class="badge badge-na">Unknown</span>
+        {% else %}
+            {% set platform = s|platform_label %}<span class="badge s-246c33a"{% if platform %} title="Not WordPress"{% endif %}>{{ platform or 'Not WordPress' }}</span>
+        {% endif %}
+    </td>
+    <td><span class="badge badge-info">{{ s.status.value if s.status.value is defined else s.status }}</span></td>
+    <td class="s-2bb5163">{{ s.started_at|fmt_dt }}</td>
+    <td><span class="pf-mode">{{ s.scan_mode or '-' }}</span></td>
+    <td class="s-54c2afb"><a href="{{ url_for('scan_detail', scan_id=s.id) }}" class="btn btn-secondary btn-sm">View</a></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% if scans|length > 12 %}<div class="pf-more"><a href="{{ url_for('scan_history') }}" class="pf-link">All {{ total }} scans →</a></div>{% endif %}
+{% else %}
+<div class="s-7721e63">
+    <p class="s-5872de2">No scans recorded yet.</p>
+    <a href="{{ url_for('scan_history') }}" class="btn btn-primary s-1b0f499">Launch First Scan</a>
+</div>
+{% endif %}
+</div>{# end recent_scans widget #}
+{% endif %}
+{% endblock %}

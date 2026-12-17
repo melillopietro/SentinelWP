@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% block title %}Version & Changelog - SentinelWP{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h2>Version & Changelog</h2>
+    <p>Detailed version information and release history for SentinelWP.</p>
+</div>
+
+<div class="s-c47be2f">
+    <div class="s-e03b406">
+        <div>
+            <h3 class="s-04eeb90">SentinelWP v{{ app_version }} ({{ release_codename | default('Enterprise') }})</h3>
+            <p class="s-bd72d77">Released: December 2026</p>
+        </div>
+        <span class="badge badge-success s-831e0bd">Active Version</span>
+    </div>
+
+    <div class="s-21e6428">
+        <div>
+            <h4 class="s-6857f5e">v6.0.0 — Aegis · Web &amp; Multi-CMS Security Assessment</h4>
+            <ul class="s-54a8e1a">
+                <li><strong>Multi-CMS detection and enumeration</strong>: WordPress in depth plus Joomla, Magento, Drupal, PrestaShop, Ghost and Shopify (versions, extensions, exposures), with core and extension CVEs from NVD and shops with a WordPress blog in a sub-directory.</li>
+                <li><strong>Technology stack</strong>: platform, language, server and CDN with their support status on the scan page and in every report; end-of-life platforms get their own finding.</li>
+                <li><strong>Honest coverage</strong>: unreachable, partial, not-graded and bot-protection challenge scans (BitNinja, Cloudflare, Sucuri, Imperva, DDoS-Guard) never get a false grade and never overwrite the asset's posture; circuit breaker, scan time limit and polite pacing.</li>
+                <li><strong>Findings and reports</strong>: priority-based action plan, findings by category, posture over time, false positives with mandatory justification left out of score and counts, redesigned PDF, HTML, Excel and CSV.</li>
+                <li><strong>Security hardening</strong>: login backdoor removed, OIDC claim validation, sessions revalidated, CSRF on API writes, strict CSP without <code>'unsafe-inline'</code>, <code>X-Frame-Options: DENY</code>, production refuses to start without PostgreSQL, Celery and a broker.</li>
+                <li><strong>Architecture</strong>: first-party static frontend (Chart.js vendored), routes split into blueprints, unified scan engine, real Jira and ServiceNow ticketing, Celery routing through <code>task_routes</code>.</li>
+            </ul>
+        </div>
+
+        <div>
+            <h4 class="s-6857f5e">v5.1.0 — Horizon · Canonical Technology Inventory &amp; UI Hardening</h4>
+            <ul class="s-54a8e1a">
+                <li><strong>Portfolio Technology Inventory (<code>Assets → Technologies</code>)</strong>: Catalog-wide view of detected WordPress Core, plugins, and themes with search, type filter, reset controls, cross-tab badge counts, and drill-down to affected assets.</li>
+                <li><strong>Canonical Per-Asset Sync &amp; Stale Pruning</strong>: One observation per component per asset enforced by unique index (<code>uq_tech_obs_identity</code>, Alembic migration <code>010_technology_inventory_canonical</code>), preserving confirmed versions across passive rescans and pruning stale components after <code>TECH_INVENTORY_STALE_DAYS</code>.</li>
+                <li><strong>PostgreSQL ↔ SQLite Parity</strong>: Full transactional upsert, concurrency-safe duplicate handling, stale pruning, and asset posture column parity across both database backends.</li>
+                <li><strong>Expanded Finding Title Catalog</strong>: 92 standardized vulnerability finding title templates across all scanners via <code>/api/v1/finding-titles</code>.</li>
+                <li><strong>Scanner 4xx/5xx Accuracy Fix</strong>: Fixed <code>requests.Response</code> truthiness checks across plugin, WAF, exposure, enumeration, headers, and REST API scanners so HTTP <code>401</code>/<code>403</code>/<code>405</code>/<code>501</code> probes (including active 403 plugin directory detection and active WAF blocking) are never silently discarded.</li>
+                <li><strong>Dashboard, CSP &amp; Favicon Polish</strong>: Horizontal <em>Top Risk Categories</em> bar chart (zero label overlap), crisp globe SVG fallback for unresolved asset favicons, root <code>/favicon.ico</code> route, and Google Fonts CSP allowlisting with zero console errors.</li>
+            </ul>
+        </div>
+
+        <div>
+            <h4 class="s-6857f5e">v5.0.0 — Horizon · Composable Dashboard &amp; Favicons</h4>
+            <ul class="s-54a8e1a">
+                <li><strong>Customize Widgets</strong>: Catalog-driven Posture Overview with defaults preserved and optional widgets (SLA/KEV, grade mix, coverage, authorization) ready to enable per browser.</li>
+                <li><strong>Mobile-responsive widgets</strong>: KPI, analytics, and monitoring grids adapt cleanly down to phone widths.</li>
+                <li><strong>WordPress site favicons</strong>: Safe favicon proxy with CDN + cached resolution on Highest Risk Assets and Recent Scans.</li>
+                <li><strong>Light/Dark analytics chrome</strong>: Chart panels follow theme tokens instead of hard-coded dark backgrounds.</li>
+            </ul>
+        </div>
+
+        <div>
+            <h4 class="s-6857f5e">v4.1.1 — Functional Remediation &amp; Enterprise Governance</h4>
+            <ul class="s-54a8e1a">
+                <li><strong>Functional Audit Fixes (SWP-01 to SWP-14)</strong>: Resolved all 14 findings from the enterprise test report, including finding detail/triage rendering, drill-down alignment, and dynamic CISA KEV matching.</li>
+                <li><strong>Business Unit Governance</strong>: Added full UI workflow to create, edit, and safely delete Business Units, with assignment controls on asset registration and edit forms.</li>
+                <li><strong>Live Authorization Guardrails</strong>: Asset 360 and Inventory dynamically reflect live/expired authorization windows with database synchronization and schedule safety enforcement.</li>
+                <li><strong>Executive PDF Export</strong>: Comprehensive ReportLab PDF download with Portfolio Metrics, Business Unit Distribution, and prioritized Top Active Exposures.</li>
+                <li><strong>Admin Access Request Queue</strong>: Streamlined invite-only account access and password-reset handling directly from the Administration panel.</li>
+            </ul>
+        </div>
+
+        <div>
+            <h4 class="s-6857f5e">v4.1.0 — Production Packaging &amp; Security Hardening</h4>
+            <ul class="s-54a8e1a">
+                <li><strong>Enterprise Docker deployment</strong> with hardened Nginx ingress, non-root containers, and pinned production dependencies.</li>
+                <li><strong>PostgreSQL + Celery HA</strong> with autonomous Beat scheduling, atomic scan job claiming, and stale worker recovery.</li>
+                <li><strong>SSRF defense in depth</strong> at scan submission, worker execution, and per-request scanner I/O.</li>
+                <li><strong>Multi-tenant authentication</strong> with optional organization slug and session RBAC alignment.</li>
+            </ul>
+        </div>
+
+        <div>
+            <h4 class="s-6857f5e">User Panel &amp; Preferences, Theme Switcher &amp; Navigation Cleanup (v3.6.0)</h4>
+            <ul class="s-54a8e1a">
+                <li><strong>Unified User Panel &amp; Preferences (<code>/settings</code>)</strong>: Created a centralized hub for account settings, password management, theme selection, changelog access, and admin user controls.</li>
+                <li><strong>Dark &amp; Light Theme Switcher</strong>: Full support for Dark Theme (default) and Light Theme (White) with instant client-side switching and persistent local storage.</li>
+                <li><strong>Streamlined Navigation UI</strong>: Cleaned up top-level navigation links by moving Admin User Management and Changelog into the User Panel, preserving clean scanning-focused UI for all users.</li>
+                <li><strong>Column-by-Column Table Headers</strong>: Integrated interactive real-time search and filter controls directly into table header rows across Dashboard and Scan History.</li>
+            </ul>
+        </div>
+
+        <div>
+            <h4 class="s-6857f5e">Modern Vulnerabilities &amp; Advanced Attack Surface Auditing</h4>
+            <ul class="s-54a8e1a">
+                <li><strong>Git Repository Leaks (<code>/.git/HEAD</code>)</strong>: Automatic detection of exposed Git repositories with commit verification to prevent complete source code and history dumping.</li>
+                <li><strong>Environment Secrets Leaks (<code>/.env</code>)</strong>: Scans for exposed environment dotenv files across modern containerized (Docker/Bedrock/Roots) setups with credential redaction.</li>
+                <li><strong>Database Management &amp; Diagnostic Tools Leaks</strong>: Detects exposed standalone database managers (<code>adminer.php</code>) and diagnostic scripts (<code>phpinfo.php</code>).</li>
+                <li><strong>Open User Registration Detection</strong>: Audits <code>users_can_register</code> on <code>wp-login.php?action=register</code> to flag unauthenticated subscriber privilege escalation surfaces.</li>
+                <li><strong>REST API Rewrite Bypass (<code>/?rest_route=</code>)</strong>: Tests WAF and rewrite bypass vectors on REST endpoints to ensure robust protection against user enumeration.</li>
+                <li><strong>Anti-False-Positive Engine</strong>: Implemented deep payload inspection and Soft-404 rejection for sensitive files (<code>.bak</code>, <code>.log</code>, <code>.env</code>, <code>.sql</code>).</li>
+                <li><strong>Modern Security Headers (COOP &amp; CORP)</strong>: Audits <code>Cross-Origin-Opener-Policy</code> and <code>Cross-Origin-Resource-Policy</code> for modern browser isolation.</li>
+                <li><strong>Python 3.12+ Engine Modernization</strong>: Deprecated legacy <code>datetime.utcnow()</code> in favor of timezone-aware <code>datetime.now(timezone.utc)</code>.</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="s-c47be2f">
+    <div class="s-e03b406">
+        <div>
+            <h3 class="s-04eeb90">SentinelWP v3.5.0</h3>
+            <p class="s-bd72d77">Released: August 2026</p>
+        </div>
+        <span class="badge s-342db89">Superceded</span>
+    </div>
+
+    <div class="s-21e6428">
+        <div>
+            <h4 class="s-6857f5e">Non-WP Domain Identification, Auto 30-min Sync &amp; Admin DB Export</h4>
+            <ul class="s-54a8e1a">
+                <li><strong>Non-WordPress Target Identification</strong>: Targets without WordPress installed are explicitly categorized and labeled as <code>"Not WordPress"</code> across database records, scan history tables, and exported reports.</li>
+                <li><strong>Automated 30-Minute Threat Intel Sync</strong>: Configured background daemon to sync Wordfence &amp; CISA KEV feeds automatically upon app launch and every 30 minutes.</li>
+                <li><strong>Field-by-Field Interactive Filters</strong>: Comprehensive multi-attribute filter panel on dashboard and scan history for URL search, Status, Mode, Grade, CMS Type, and Date Range.</li>
+                <li><strong>Admin Unique Scan Database Export</strong>: Dedicated single-click action for Administrators to export the complete unique scan history and findings log into a multi-sheet Excel file.</li>
+                <li><strong>Cross-Platform Installation Guides</strong>: Comprehensive installation documentation in <code>README.md</code> for macOS, Linux (Debian/Ubuntu, RHEL/Fedora &amp; Arch/Manjaro), and Windows (PowerShell/CMD).</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="s-c47be2f">
+    <div class="s-e03b406">
+        <div>
+            <h3 class="s-04eeb90">SentinelWP v3.4.0</h3>
+            <p class="s-bd72d77">Released: August 2026</p>
+        </div>
+        <span class="badge s-342db89">Superceded</span>
+    </div>
+
+    <div class="s-21e6428">
+        <div>
+            <h4 class="s-6857f5e">Enterprise Report Engine &amp; GUI API Key Management</h4>
+            <ul class="s-54a8e1a">
+                <li><strong>Redesigned Zero-Overlap PDF Report Engine</strong>: Completely refactored PDF generation using ReportLab <code>Paragraph</code> flowables inside table cells to guarantee zero text truncation or overlap across columns.</li>
+                <li><strong>Dynamic Numbered Page Footers</strong>: Implemented custom 2-pass <code>NumberedCanvas</code> to automatically calculate and render total page counts (<em>"Page X of Y"</em>), running headers, and legal disclaimers.</li>
+                <li><strong>Executive Summary &amp; Severity Matrix Cards</strong>: Embedded structured executive cards, overall risk gauges, and severity distribution matrices (Critical, High, Medium, Low, Info) in PDF, HTML, and Excel exports.</li>
+                <li><strong>Interactive HTML Security Dashboard Reports</strong>: Refactored HTML export with client-side severity tab filtering (All, Critical, High, Medium, Low, Info), instant text search, CISA KEV badges, CVSS 3.1 vectors, and print CSS support.</li>
+                <li><strong>Multi-Sheet Excel Reports</strong>: Generated styled <code>Executive Summary</code> and <code>Findings Detail</code> sheets with dark header fills, severity color indicators, sanitized cells, and auto-fitted columns.</li>
+                <li><strong>GUI Configuration for API Keys</strong>: Added dedicated <code>API Keys &amp; Source Configuration</code> card directly on the Threat Intelligence dashboard (<code>/vuln-intel</code>) allowing Admins to manage Wordfence and NVD keys via GUI with database persistence.</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="s-c47be2f">
+    <div class="s-e03b406">
+        <div>
+            <h3 class="s-04eeb90">SentinelWP v3.3.0</h3>
+            <p class="s-bd72d77">Released: August 2026</p>
+        </div>
+        <span class="badge s-342db89">Superceded</span>
+    </div>
+
+    <div class="s-21e6428">
+        <div>
+            <h4 class="s-6857f5e">WordPress Vulnerability Intelligence Pipeline</h4>
+            <ul class="s-54a8e1a">
+                <li><strong>Wordfence Intelligence v3 Integration</strong>: Automated background feed ingestion for WordPress Core and plugin vulnerabilities with CVSS 3.1 scoring, CWE classification, and affected version ranges.</li>
+                <li><strong>CISA KEV Correlation</strong>: Automatically flags vulnerabilities actively exploited in the wild with CISA Known Exploited Vulnerabilities badges and metadata.</li>
+                <li><strong>WordPress.org Popularity Enrichment</strong>: Syncs active install counts for plugins to prioritize high-impact vulnerabilities on widely deployed software.</li>
+                <li><strong>Deterministic Version Matcher</strong>: Custom version comparator supporting exact, open/closed intervals, unbounded ranges, and prerelease tags (<code>1.9</code> &lt; <code>1.10</code>).</li>
+                <li><strong>Threat Intelligence Dashboard & Search</strong>: Dedicated UI dashboard (<code>/vuln-intel</code>) with critical vulnerability statistics, stale dataset alerts, manual sync triggers (Admin only), and a paginated, filterable database table (<code>/vuln-intel/list</code>).</li>
+                <li><strong>Zero Network Impact During Scans</strong>: All target scans execute version matching purely against the local SQLite database; zero external HTTP requests are performed during scan execution.</li>
+                <li><strong>Enhanced Export Security</strong>: Added formula injection protection (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>) across CSV and Excel exports, HTML content escaping for external vulnerability descriptions, and SARIF 2.1.0 rule tags.</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="s-c47be2f">
+    <div class="s-e03b406">
+        <div>
+            <h3 class="s-04eeb90">SentinelWP v3.2.0</h3>
+            <p class="s-bd72d77">Released: August 2026</p>
+        </div>
+        <span class="badge s-342db89">Superceded</span>
+    </div>
+
+    <div class="s-21e6428">
+        <div>
+            <h4 class="s-6857f5e">New Scanning Capabilities (Passive & Safe)</h4>
+            <ul class="s-54a8e1a">
+                <li><strong>DNS Security Record Check (SPF & DMARC)</strong>: Performs passive audits using DNS-over-HTTPS (DoH) via Google DNS APIs to identify the absence or weakness of domain email security policies.</li>
+                <li><strong>Security Policy File (security.txt)</strong>: Verifies the presence of standard security contact paths adhering to RFC 9116 at <code>/.well-known/security.txt</code> and <code>/security.txt</code>.</li>
+                <li><strong>WordPress Core Vulnerability Lookup (OSV.dev)</strong>: Extends live CVE matching via OSV.dev to include the detected WordPress Core CMS version.</li>
+                <li><strong>EOL Software Detection</strong>: Analyzes server response headers (PHP &lt; 8.2, Apache &lt; 2.4) to flag the exposure of unsupported and unpatched systems.</li>
+                <li><strong>Optimized User Enumeration</strong>: Scans the <code>&lt;dc:creator&gt;</code> tags within the main RSS <code>/feed/</code> to detect exposed usernames.</li>
+            </ul>
+        </div>
+
+        <div>
+            <h4 class="s-6857f5e">Reporting & Interactive UI</h4>
+            <ul class="s-54a8e1a">
+                <li><strong>CSV Export</strong>: Added a button to the Scan History view to download a complete CSV spreadsheet containing target domains, WordPress versions, detected plugins, and finding counts.</li>
+                <li><strong>Interactive Findings Detail View</strong>: Finding rows in the scan detail view are now clickable, expanding an inline drawer that displays the full description, remediation recommendations (formatted as code blocks), external reference links, and raw JSON metadata.</li>
+            </ul>
+        </div>
+
+        <div>
+            <h4 class="s-6857f5e">WHOIS Improvements</h4>
+            <ul class="s-54a8e1a">
+                <li><strong>Native WHOIS Client (Port 43)</strong>: Advanced handling and block-structured parsing for registrar and expiration dates across <code>.com</code>, <code>.it</code> and <code>.eu</code> domains, featuring error tolerance and fallback parsing.</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="s-151eca7">
+    <h3 class="s-e8e1c7e">Version History</h3>
+    <table class="s-05e3218">
+        <thead>
+            <tr class="s-1aec648">
+                <th class="s-4c62985">Version</th>
+                <th class="s-4c62985">Release Date</th>
+                <th class="s-4c62985">Status</th>
+                <th class="s-4c62985">Key Change</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr class="s-3cbd166">
+                <td class="s-4b1d0b5">v6.0.0</td>
+                <td class="s-4c62985">December 2026</td>
+                <td class="s-4c62985"><span class="s-5a45298">Current Stable</span></td>
+                <td class="s-4c62985">Multi-CMS detection and CVEs, technology stack, honest scan coverage, strict CSP, production fail-closed</td>
+            </tr>
+            <tr class="s-d8caf0e">
+                <td class="s-17c5f8b">v5.1.0</td>
+                <td class="s-4c62985">December 2026</td>
+                <td class="s-4c62985">Previous</td>
+                <td class="s-4c62985">Canonical technology inventory, PostgreSQL/SQLite parity, scanner 4xx/5xx accuracy</td>
+            </tr>
+            <tr class="s-d8caf0e">
+                <td class="s-17c5f8b">v5.0.0</td>
+                <td class="s-4c62985">November 2026</td>
+                <td class="s-4c62985">Previous</td>
+                <td class="s-4c62985">Composable dashboard widgets, site favicons, light/dark analytics</td>
+            </tr>
+            <tr class="s-d8caf0e">
+                <td class="s-17c5f8b">v4.2.0</td>
+                <td class="s-4c62985">November 2026</td>
+                <td class="s-4c62985">Previous</td>
+                <td class="s-4c62985">Dashboard analytics, REST API scans, finding titles catalog, 11 false-positive vectors fixed</td>
+            </tr>
+            <tr class="s-d8caf0e">
+                <td class="s-17c5f8b">v4.1.1</td>
+                <td class="s-4c62985">October 2026</td>
+                <td class="s-4c62985">Previous</td>
+                <td class="s-4c62985">Functional audit remediation, business unit governance, executive PDF</td>
+            </tr>
+            <tr class="s-d8caf0e">
+                <td class="s-17c5f8b">v4.1.0</td>
+                <td class="s-4c62985">October 2026</td>
+                <td class="s-4c62985">Previous</td>
+                <td class="s-4c62985">Production Docker packaging, PostgreSQL + Celery HA, SSRF defence in depth</td>
+            </tr>
+            <tr class="s-d8caf0e">
+                <td class="s-17c5f8b">v3.4.0</td>
+                <td class="s-4c62985">August 2026</td>
+                <td class="s-4c62985">Previous</td>
+                <td class="s-4c62985">Enterprise Zero-Overlap PDF Engine, Numbered Page Footers, Interactive HTML &amp; Excel Reports, GUI API Keys</td>
+            </tr>
+            <tr class="s-d8caf0e">
+                <td class="s-17c5f8b">v3.3.0</td>
+                <td class="s-4c62985">August 2026</td>
+                <td class="s-4c62985">Superceded</td>
+                <td class="s-4c62985">WordPress Vulnerability Intelligence Pipeline, Wordfence v3, CISA KEV badges, version matcher</td>
+            </tr>
+            <tr class="s-d8caf0e">
+                <td class="s-4c62985">v3.2.0</td>
+                <td class="s-4c62985">August 2026</td>
+                <td class="s-4c62985">Previous</td>
+                <td class="s-4c62985">DNS scanner, CSV export, interactive findings drawer, EOL and security.txt auditing</td>
+            </tr>
+            <tr class="s-d8caf0e">
+                <td class="s-4c62985">v3.1.0</td>
+                <td class="s-4c62985">June 2026</td>
+                <td class="s-4c62985">Archived</td>
+                <td class="s-4c62985">WHOIS scanner, registrar detection, db migration script</td>
+            </tr>
+            <tr class="s-d8caf0e">
+                <td class="s-4c62985">v3.0.0</td>
+                <td class="s-4c62985">May 2026</td>
+                <td class="s-4c62985">Archived</td>
+                <td class="s-4c62985">Initial release, async scan engine, PDF reporting, SMTP alerts, setup wizard</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="s-aaf1730">
+    <h3 class="s-e8e1c7e">Author Information</h3>
+    <p class="s-0797537">
+        <strong>Author:</strong> Pietro Melillo<br>
+        <strong>Email:</strong> <a class="s-a805525" href="mailto:melillopietro@gmail.com">melillopietro@gmail.com</a><br>
+        <strong>GitHub:</strong> <a class="s-dea29d3" href="https://github.com/melillopietro" target="_blank" rel="noopener noreferrer">github.com/melillopietro</a>
+    </p>
+</div>
+{% endblock %}

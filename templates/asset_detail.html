@@ -1,0 +1,405 @@
+{% extends "base.html" %}
+{% block title %}{{ asset.display_name or asset.hostname }} - Asset 360 - SentinelWP Enterprise{% endblock %}
+{% block content %}
+<div class="page-header s-49f14f8">
+    <div class="s-fdf33f2">
+        <a class="s-6fbbe30" href="{{ url_for('assets') }}">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            Back to Asset Inventory
+        </a>
+    </div>
+    <div class="s-8953392">
+        <div>
+            <div class="s-95fd837">
+                <h2 class="s-1169661">{{ asset.display_name or asset.hostname }}</h2>
+                {% if active_auth %}
+                <span class="s-3ef94fa">
+                    ✓ Authorized for Active Scanning
+                    {% if active_auth.valid_until %} · until {{ active_auth.valid_until[:10] }}{% endif %}
+                </span>
+                {% elif asset.authorization_status == 'expired' %}
+                <span class="s-921b099">
+                    Authorization Expired (Passive Only)
+                </span>
+                {% else %}
+                <span class="s-5ce8cad">
+                    Passive Only (Active Scanning Unauthorized)
+                </span>
+                {% endif %}
+            </div>
+            <p class="s-f142c72">{{ asset.canonical_url }}</p>
+        </div>
+        <div class="s-a76d597">
+            {% if session.get('role') in ('admin', 'analyst') %}
+            <form class="s-cccfa45" method="POST" action="{{ url_for('new_scan') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <input type="hidden" name="target_url" value="{{ asset.canonical_url }}"/>
+                <input type="hidden" name="scan_mode" value="{% if active_auth %}safe-active{% else %}passive{% endif %}"/>
+                <button type="submit" class="btn btn-primary btn-sm">
+                    Run {% if active_auth %}Safe Active{% else %}Passive{% endif %} Scan
+                </button>
+            </form>
+            <a href="{{ url_for('edit_asset_view', asset_id=asset.id) }}" class="btn btn-secondary btn-sm">Edit Metadata</a>
+            {% endif %}
+            {% if session.get('role') == 'admin' %}
+            <form class="s-cccfa45" method="POST" action="{{ url_for('delete_asset_route', asset_id=asset.id) }}" data-confirm="Are you sure you want to decommission/disable this asset?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <button type="submit" class="btn btn-danger btn-sm">Decommission</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Asset Contextual Navigation Tabs (6 Areas) -->
+<div class="workspace-tabs">
+    <a href="{{ url_for('asset_detail', asset_id=asset.id, tab='overview') }}" class="workspace-tab {% if active_tab == 'overview' %}active{% endif %}">
+        Overview
+    </a>
+    <a href="{{ url_for('asset_detail', asset_id=asset.id, tab='vulns') }}" class="workspace-tab {% if active_tab == 'vulns' %}active{% endif %}">
+        Vulnerabilities
+        <span class="tab-badge">{{ findings | length }}</span>
+    </a>
+    <a href="{{ url_for('asset_detail', asset_id=asset.id, tab='scans') }}" class="workspace-tab {% if active_tab == 'scans' %}active{% endif %}">
+        Scan History
+        <span class="tab-badge">{{ scans | length }}</span>
+    </a>
+    <a href="{{ url_for('asset_detail', asset_id=asset.id, tab='monitoring') }}" class="workspace-tab {% if active_tab == 'monitoring' %}active{% endif %}">
+        Continuous Monitoring
+    </a>
+    <a href="{{ url_for('asset_detail', asset_id=asset.id, tab='tech') }}" class="workspace-tab {% if active_tab == 'tech' %}active{% endif %}">
+        Technology Inventory
+    </a>
+    <a href="{{ url_for('asset_detail', asset_id=asset.id, tab='reports') }}" class="workspace-tab {% if active_tab == 'reports' %}active{% endif %}">
+        Reports &amp; Diff
+    </a>
+</div>
+
+{% if active_tab == 'vulns' %}
+<!-- TAB 2: VULNERABILITIES FOR THIS ASSET -->
+<div>
+    <h3 class="s-e8e1c7e">Active Findings on {{ asset.display_name or asset.hostname }} ({{ findings | length }})</h3>
+    {% if findings %}
+    <div class="table-wrap">
+        <table class="s-05e3218">
+            <thead>
+                <tr class="s-102ecef">
+                    <th class="s-9944357">Severity</th>
+                    <th class="s-9944357">Category</th>
+                    <th class="s-9944357">Finding Title</th>
+                    <th class="s-9944357">SLA Status</th>
+                    <th class="s-9944357">Discovered</th>
+                    <th class="s-b842e60">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in findings %}
+                <tr class="s-1008415">
+                    <td class="s-9944357">
+                        <span class="badge badge-{{ f.severity.value if f.severity.value is defined else f.severity }}">
+                            {{ (f.severity.value if f.severity.value is defined else f.severity)|upper }}
+                        </span>
+                    </td>
+                    <td class="s-d52f50b">{{ f.category }}</td>
+                    <td class="s-40a20b6">
+                        <a href="{{ url_for('finding_detail', finding_id=f.id) }}">{{ f.title }}</a>
+                    </td>
+                    <td class="s-9944357">
+                        {% if f.sla_status == 'BREACHED' %}
+                        <span class="badge badge-critical">BREACHED</span>
+                        {% elif f.sla_status == 'WARNING' %}
+                        <span class="badge badge-warning">WARNING</span>
+                        {% else %}
+                        <span class="badge badge-info">{{ f.sla_status or 'ON_TRACK' }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="s-da2e19f">{{ f.created_at[:10] }}</td>
+                    <td class="s-b842e60">
+                        <a href="{{ url_for('finding_detail', finding_id=f.id) }}" class="btn btn-secondary btn-sm">Triage</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="s-7426d96">
+        No findings recorded on this asset.
+    </p>
+    {% endif %}
+</div>
+
+{% elif active_tab == 'scans' %}
+<!-- TAB 3: SCAN HISTORY FOR THIS ASSET -->
+<div>
+    <h3 class="s-e8e1c7e">Historical Scans ({{ scans | length }})</h3>
+    {% if scans %}
+    <div class="table-wrap">
+        <table class="s-05e3218">
+            <thead>
+                <tr class="s-102ecef">
+                    <th class="s-9944357">Scan ID</th>
+                    <th class="s-9944357">Mode</th>
+                    <th class="s-9944357">Grade &amp; Score</th>
+                    <th class="s-9944357">Started</th>
+                    <th class="s-9944357">Status</th>
+                    <th class="s-b842e60">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in scans %}
+                <tr class="s-1008415">
+                    <td class="s-9c46f79">
+                        <a href="{{ url_for('scan_detail', scan_id=s.id) }}">{{ s.id[:8] }}</a>
+                    </td>
+                    <td class="s-96d0521">{{ s.scan_mode }}</td>
+                    <td class="s-9944357">
+                        {% if s.grade %}
+                        <span class="badge {{ s.grade|grade_badge }}"{% if s.grade == 'N/A' %} title="No grade: the target did not answer, answered with a bot-protection challenge, or the checks the grade depends on did not run"{% endif %}>{{ s.grade }}{% if s.score is not none %} ({{ s.score }}){% endif %}</span>
+                        {% else %}-{% endif %}
+                    </td>
+                    <td class="s-da2e19f">{{ s.started_at|fmt_dt(true) if s.started_at else '-' }}</td>
+                    <td class="s-9944357">{{ s.status.value if s.status.value is defined else s.status }}</td>
+                    <td class="s-b842e60">
+                        <a href="{{ url_for('scan_detail', scan_id=s.id) }}" class="btn btn-secondary btn-sm">Report</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="s-7426d96">
+        No scans have been executed for this asset yet.
+    </p>
+    {% endif %}
+</div>
+
+{% elif active_tab == 'monitoring' %}
+<!-- TAB 4: CONTINUOUS MONITORING CONFIGURATION -->
+<div class="s-124b8e7">
+    <h3 class="s-c18c955">Continuous Security Monitoring</h3>
+    <div class="s-0267f68">
+        <div>
+            <span class="s-58139cc">Monitoring Status</span>
+            <span class="badge badge-success">ACTIVE &amp; MONITORED</span>
+        </div>
+        <div>
+            <span class="s-58139cc">Cadence Policy</span>
+            <strong>Every 24 Hours (Daily Differential)</strong>
+        </div>
+        <div>
+            <span class="s-58139cc">Last Automated Check</span>
+            <span>{{ latest_scan.started_at|fmt_dt if latest_scan and latest_scan.started_at else 'Pending first cycle' }}</span>
+        </div>
+        <div>
+            <span class="s-58139cc">Auto-Reassessment on Intel Updates</span>
+            <span class="s-5a45298">Enabled (Outbox Linked)</span>
+        </div>
+    </div>
+    <div class="s-3efc987">
+        <a href="{{ url_for('scan_history', tab='schedules') }}" class="btn btn-secondary btn-sm">View Recurring Schedules</a>
+    </div>
+</div>
+
+{% elif active_tab == 'tech' %}
+<!-- TAB 5: TECHNOLOGY INVENTORY -->
+<div class="s-124b8e7">
+    <h3 class="s-c18c955">Detected Technologies &amp; Software Components</h3>
+    <div class="s-39521ee">
+        <div class="s-f32cbcc">
+            <div class="s-865c33f">Core CMS Platform</div>
+            <div class="s-dd05fc2">
+                {% if latest_scan and (latest_scan.wordpress_detected or latest_scan.is_wordpress) %}
+                WordPress {% if latest_scan.wordpress_version and latest_scan.wordpress_version not in ('Unknown', 'Not WordPress') %}v{{ latest_scan.wordpress_version }}{% elif latest_scan.wp_version and latest_scan.wp_version not in ('Unknown', 'Not WordPress') %}v{{ latest_scan.wp_version }}{% else %}(Detected){% endif %}
+                {% elif latest_scan and latest_scan|platform_label %}
+                {{ latest_scan|platform_label }} (not WordPress)
+                {% else %}
+                WordPress (Fingerprint Pending)
+                {% endif %}
+            </div>
+        </div>
+        <div class="s-f32cbcc">
+            <div class="s-865c33f">Hosting / Server</div>
+            <div class="s-dd05fc2">{{ latest_scan.server if latest_scan and latest_scan.server else 'Standard Webserver' }}</div>
+        </div>
+    </div>
+    {% if technologies %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Component Name</th>
+                    <th>Type</th>
+                    <th>Detected Version</th>
+                    <th>Confidence</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in technologies %}
+                <tr>
+                    <td><strong>{{ t.name }}</strong></td>
+                    <td>{{ t.category or 'Plugin/Theme' }}</td>
+                    <td>{{ t.version or 'Unknown' }}</td>
+                    <td><span class="badge badge-info">{{ t.confidence or 'HIGH' }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="s-58b17f4">Run a Safe-Active or Passive scan to update granular plugin and theme inventory.</p>
+    {% endif %}
+</div>
+
+{% elif active_tab == 'reports' %}
+<!-- TAB 6: REPORTS & DIFFERENTIAL LOG -->
+<div class="s-124b8e7">
+    <h3 class="s-c18c955">Reports &amp; Differential Telemetry</h3>
+    <div class="s-dc91f61">
+        <div class="s-c3e9c81">
+            <div>
+                <strong>Differential Drift Analysis</strong>
+                <div class="s-865c33f">Compare asset changes across historical scan baselines.</div>
+            </div>
+            <a href="/api/v1/assets/{{ asset.id }}/differential" target="_blank" class="btn btn-secondary btn-sm">View JSON Differential</a>
+        </div>
+        {% if latest_scan %}
+        <div class="s-c3e9c81">
+            <div>
+                <strong>Latest Assessment Report</strong>
+                <div class="s-865c33f">Scan #{{ latest_scan.id[:8] }} completed {{ latest_scan.started_at[:10] if latest_scan.started_at else '' }}</div>
+            </div>
+            <a href="{{ url_for('scan_detail', scan_id=latest_scan.id) }}" class="btn btn-primary btn-sm">Open Scan Report</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% else %}
+<!-- TAB 1: OVERVIEW (DEFAULT) -->
+<div class="s-4f91d58">
+    <!-- Metadata Card -->
+    <div class="card s-a645035">
+        <h3 class="s-d51a208">
+            Governance &amp; Categorization
+        </h3>
+        <div class="s-195e1c4">
+            <div>
+                <span class="s-e86369c">Environment</span>
+                <strong class="s-a484feb">{{ asset.environment }}</strong>
+            </div>
+            <div>
+                <span class="s-e86369c">Criticality</span>
+                <strong class="s-6fedee3">{{ asset.criticality }}</strong>
+            </div>
+            <div>
+                <span class="s-e86369c">Internet Exposure</span>
+                <strong class="s-6fedee3">{{ asset.internet_exposure }}</strong>
+            </div>
+            <div>
+                <span class="s-e86369c">Data Classification</span>
+                <strong class="s-6fedee3">{{ asset.data_classification }}</strong>
+            </div>
+            <div>
+                <span class="s-e86369c">Business Owner</span>
+                <span>{{ asset.business_owner or 'Unassigned' }}</span>
+            </div>
+            <div>
+                <span class="s-e86369c">Technical Owner</span>
+                <span>{{ asset.technical_owner or 'Unassigned' }}</span>
+            </div>
+            <div>
+                <span class="s-e86369c">Asset ID</span>
+                <span class="s-1852e8f">{{ asset.id }}</span>
+            </div>
+            <div>
+                <span class="s-e86369c">Tags</span>
+                <span>{{ asset.tags or 'None' }}</span>
+            </div>
+            <div>
+                <span class="s-e86369c">CMS Platform &amp; Version</span>
+                {% if latest_scan and (latest_scan.wordpress_detected or latest_scan.is_wordpress) %}
+                <span class="badge badge-info s-6cb285c">
+                    WordPress {% if latest_scan.wordpress_version and latest_scan.wordpress_version not in ('Unknown', 'Not WordPress') %}v{{ latest_scan.wordpress_version }}{% elif latest_scan.wp_version and latest_scan.wp_version not in ('Unknown', 'Not WordPress') %}v{{ latest_scan.wp_version }}{% else %}(Version Unknown){% endif %}
+                </span>
+                {% elif latest_scan and (latest_scan.wordpress_detected is false or latest_scan.is_wordpress is false) %}
+                {% set platform = latest_scan|platform_label %}<span class="badge s-29fb927"{% if platform %} title="Not WordPress"{% endif %}>{{ platform or 'Not WordPress' }}</span>
+                {% else %}
+                <span class="s-5872de2">Not Fingerprinted</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Authorization Card -->
+    <div class="card s-a645035">
+        <h3 class="s-d51a208">
+            Scan Authorization Guardrail
+        </h3>
+        {% if active_auth %}
+        <div class="s-a520d45">
+            <div class="s-fdf33f2">
+                <span class="s-96eab51">Active Window:</span>
+                <strong>{{ active_auth.valid_from|fmt_dt }} to {{ active_auth.valid_until|fmt_dt }}</strong>
+            </div>
+            <div class="s-fdf33f2">
+                <span class="s-96eab51">Approved By:</span>
+                <span>{{ active_auth.approved_by or 'System Admin' }}</span>
+            </div>
+            <div class="s-fdf33f2">
+                <span class="s-96eab51">Allowed Profiles:</span>
+                <span class="s-72126da">{{ active_auth.allowed_profiles }}</span>
+            </div>
+        </div>
+        {% if session.get('role') in ('admin', 'analyst') %}
+        <form method="POST" action="{{ url_for('revoke_authorization_route', auth_id=active_auth.id) }}" data-confirm="Revoke this scan authorization? Safe Active scans will immediately be blocked.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <button type="submit" class="btn btn-secondary btn-sm s-01b9fc3">Revoke Authorization</button>
+        </form>
+        {% endif %}
+        {% else %}
+        <p class="s-503124e">
+            No active authorization window found. Safe Active scans targeting this asset are strictly blocked by the enterprise guardrail.
+        </p>
+        {% if session.get('role') in ('admin', 'analyst') %}
+        <button type="button" data-action="show" data-target="#grant-auth-modal" class="btn btn-primary btn-sm">
+            Grant Scan Authorization
+        </button>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+
+<!-- Grant Authorization Modal / Form -->
+<div class="s-017a72a" id="grant-auth-modal">
+    <h3 class="s-2cfa34b">Grant Active Scan Authorization</h3>
+    <form method="POST" action="{{ url_for('authorize_asset_route', asset_id=asset.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <div class="s-3e38cde">
+            <div>
+                <label class="s-7258e7c">Valid Until <span class="s-497726e">*</span></label>
+                <input class="s-0137246" type="datetime-local" name="valid_until" required>
+            </div>
+            <div>
+                <label class="s-7258e7c">Request Budget</label>
+                <input class="s-0137246" type="number" name="request_budget" value="1000" min="100" max="100000">
+            </div>
+            <div>
+                <label class="s-7258e7c">Allowed Profiles</label>
+                <input class="s-0137246" type="text" name="allowed_profiles" value="safe_active,passive">
+            </div>
+        </div>
+        <div class="s-87c136d">
+            <label class="s-7258e7c">Authorization Notes / Approval Reference</label>
+            <input class="s-0137246" type="text" name="notes" placeholder="e.g. Approved via SecOps Ticket #1042">
+        </div>
+        <div class="s-a76d597">
+            <button type="submit" class="btn btn-primary btn-sm">Confirm Authorization</button>
+            <button type="button" data-action="hide" data-target="#grant-auth-modal" class="btn btn-secondary btn-sm">Cancel</button>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+{% endblock %}

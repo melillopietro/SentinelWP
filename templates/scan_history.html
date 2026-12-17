@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+{% block title %}Operations &amp; Scans - SentinelWP Enterprise{% endblock %}
+{% block content %}
+<div class="workspace-header">
+    <div>
+        <h2>Operations &amp; Scans</h2>
+        <p>Unified scan execution, real-time job tracking, historical reports, and recurring schedules.</p>
+    </div>
+    {% if session.get('role') in ('admin', 'analyst') %}
+    <div class="s-3efc987">
+        <button type="button" data-action="open-launcher" data-mode="single" class="btn btn-primary btn-sm">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            + Launch Scan
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Workspace 4 Navigation Tabs -->
+<div class="workspace-tabs">
+    <a href="{{ url_for('scan_history', tab='history') }}" class="workspace-tab {% if active_tab == 'history' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        Scan History &amp; Queue
+        <span class="tab-badge">{{ scans | length }}</span>
+    </a>
+    <a href="{{ url_for('scan_history', tab='schedules') }}" class="workspace-tab {% if active_tab == 'schedules' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        Recurring Schedules
+        <span class="tab-badge">{{ schedules | length }}</span>
+    </a>
+</div>
+
+{% if active_tab == 'schedules' %}
+<!-- TAB 2: RECURRING SCHEDULES (CONSOLIDATING SCHEDULES.HTML) -->
+<div class="s-151eca7">
+    <div class="s-c678379">
+        <h3 class="s-9bd88ba">Active Scan Schedules</h3>
+        {% if session.get('role') in ('admin', 'analyst') %}
+        <button type="button" data-action="open-launcher" data-mode="scheduled" class="btn btn-secondary btn-sm">+ New Schedule</button>
+        {% endif %}
+    </div>
+    {% if schedules %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Target URL</th>
+                    <th>Scan Mode</th>
+                    <th>Interval</th>
+                    <th>Next Run</th>
+                    <th>Status</th>
+                    <th class="s-54c2afb">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in schedules %}
+                <tr>
+                    <td><strong>{{ s.target_url }}</strong></td>
+                    <td class="s-6fedee3">{{ s.scan_mode }}</td>
+                    <td>Every {{ s.interval_hours }} hours</td>
+                    <td class="s-2bb5163">{{ s.next_run_at|fmt_dt if s.next_run_at else 'Imminent' }}</td>
+                    <td>
+                        {% if s.is_paused or s.status == 'paused' %}
+                        <span class="badge badge-warning">PAUSED</span>
+                        {% else %}
+                        <span class="badge badge-success">ACTIVE</span>
+                        {% endif %}
+                    </td>
+                    <td class="s-54c2afb">
+                        {% if session.get('role') in ('admin', 'analyst') %}
+                        <form class="s-cccfa45" method="POST" action="{{ url_for('delete_schedule', sched_id=s.id) }}" data-confirm="Delete this scan schedule?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                            <button type="submit" class="btn btn-danger btn-sm s-e053a92">Delete</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="s-58b17f4">No recurring schedules defined. Click "+ Launch Scan" to schedule continuous scans.</p>
+    {% endif %}
+</div>
+
+{% else %}
+<!-- TAB 1: SCAN HISTORY & QUEUE (DEFAULT) -->
+<!-- Filters Toolbar -->
+<div class="card s-b38646f">
+    <form class="s-8319ee9" method="GET" action="{{ url_for('scan_history') }}">
+        <input type="hidden" name="tab" value="history"/>
+        <div class="s-191596c">
+            <label class="s-7258e7c">Target URL</label>
+            <input class="s-0137246" type="text" name="target_url" value="{{ filters.target_url or '' }}" placeholder="Search by URL...">
+        </div>
+        <div class="s-ead6a4f">
+            <label class="s-7258e7c">Status</label>
+            <select class="s-0137246" name="status">
+                <option value="">All Statuses</option>
+                <option value="completed" {% if filters.status == 'completed' %}selected{% endif %}>Completed</option>
+                <option value="running" {% if filters.status == 'running' %}selected{% endif %}>Running</option>
+                <option value="failed" {% if filters.status == 'failed' %}selected{% endif %}>Failed</option>
+                <option value="pending" {% if filters.status == 'pending' %}selected{% endif %}>Pending</option>
+            </select>
+        </div>
+        <div class="s-ead6a4f">
+            <label class="s-7258e7c">Mode</label>
+            <select class="s-0137246" name="scan_mode">
+                <option value="">All Modes</option>
+                <option value="passive" {% if filters.scan_mode == 'passive' %}selected{% endif %}>Passive</option>
+                <option value="safe-active" {% if filters.scan_mode == 'safe-active' %}selected{% endif %}>Safe Active</option>
+                <option value="full" {% if filters.scan_mode == 'full' %}selected{% endif %}>Full</option>
+            </select>
+        </div>
+        <div class="s-a76d597">
+            <button type="submit" class="btn btn-secondary btn-sm s-a8b481c">Filter</button>
+            <a href="{{ url_for('scan_history') }}" class="btn btn-secondary btn-sm s-a8b481c">Reset</a>
+        </div>
+    </form>
+</div>
+
+{% if scans %}
+<div class="table-wrap">
+<table>
+    <thead>
+        <tr>
+            <th>Target URL</th>
+            <th>Scan Mode</th>
+            <th>Grade &amp; Score</th>
+            <th>WordPress Detected</th>
+            <th>Status</th>
+            <th>Execution Time</th>
+            <th class="s-54c2afb">Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for s in scans %}
+        <tr>
+            <td>
+                <div class="s-b45dbcb">
+                    <a href="{{ url_for('scan_detail', scan_id=s.id) }}">{{ s.target_url }}</a>
+                </div>
+                <div class="s-7a338f8">
+                    #{{ s.id[:8] }}
+                </div>
+            </td>
+            <td class="s-6fedee3">{{ s.scan_mode }}</td>
+            <td>
+                {% if s.grade %}
+                <span class="badge {{ s.grade|grade_badge }}"{% if s.grade == 'N/A' %} title="No grade: the target did not answer, answered with a bot-protection challenge, or the checks the grade depends on did not run"{% endif %}>{{ s.grade }}{% if s.score is not none %} ({{ s.score }}){% endif %}</span>
+                {% else %}-{% endif %}
+            </td>
+            <td>
+                {% if s.is_wordpress %}
+                <span class="badge badge-info">{% if s.wp_version and s.wp_version not in ('Unknown', 'Not WordPress') %}WP {{ s.wp_version }}{% else %}WordPress{% endif %}</span>
+                {% elif s.grade == 'N/A' %}
+                <span class="badge badge-na">Unknown</span>
+                {% else %}
+                {% set platform = s|platform_label %}<span class="badge s-246c33a"{% if platform %} title="Not WordPress"{% endif %}>{{ platform or 'Not WordPress' }}</span>
+                {% endif %}
+            </td>
+            <td>
+                <span class="badge {% if s.status.value == 'completed' or s.status == 'completed' %}badge-success{% elif s.status.value == 'failed' or s.status == 'failed' %}badge-critical{% else %}badge-warning{% endif %}">
+                    {{ s.status.value if s.status.value is defined else s.status }}
+                </span>
+            </td>
+            <td class="s-2bb5163">{{ s.started_at|fmt_dt if s.started_at else '-' }}</td>
+            <td class="s-54c2afb">
+                <a href="{{ url_for('scan_detail', scan_id=s.id) }}" class="btn btn-secondary btn-sm">View Report</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<div class="s-7721e63">
+    <p class="s-63e5a8a">No scan executions recorded yet.</p>
+    {% if session.get('role') in ('admin', 'analyst') %}
+    <button type="button" data-action="open-launcher" data-mode="single" class="btn btn-primary btn-sm">+ Launch Scan</button>
+    {% endif %}
+</div>
+{% endif %}
+{% endif %}
+
+<!-- Unified Scan Launcher Modal -->
+<div id="scan-launcher-modal" class="modal-backdrop">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3>Unified Scan Launcher</h3>
+            <button type="button" class="modal-close-btn" aria-label="Close" data-action="close-launcher">&times;</button>
+        </div>
+
+        <!-- Launcher Mode Selector -->
+        <div class="s-7f521d8">
+            <button type="button" id="tab-btn-single" data-action="launcher-mode" data-mode="single" class="btn btn-sm launcher-tab" aria-pressed="false">Single Scan</button>
+            <button type="button" id="tab-btn-batch" data-action="launcher-mode" data-mode="batch" class="btn btn-sm launcher-tab" aria-pressed="false">Batch Scan</button>
+            <button type="button" id="tab-btn-scheduled" data-action="launcher-mode" data-mode="scheduled" class="btn btn-sm launcher-tab" aria-pressed="false">Scheduled Scan</button>
+        </div>
+
+        <!-- Mode 1: Single Scan Form -->
+        <form id="form-single" method="POST" action="{{ url_for('new_scan') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <div class="form-group">
+                <label>Target URL <span class="s-497726e">*</span></label>
+                <input class="s-66aaed2" type="url" name="target_url" required placeholder="https://example.com"/>
+            </div>
+            <div class="form-group">
+                <label>Scan Profile</label>
+                <select class="s-9ea4b33" name="scan_mode">
+                    <option value="passive">Passive Discovery (Headers, Robots, Public metadata)</option>
+                    <option value="safe-active" selected>Safe Active (Authorized non-destructive probes)</option>
+                    <option value="full">Full Audit (Aggressive checks)</option>
+                </select>
+            </div>
+            <div class="form-group s-1b0f499">
+                <label class="s-b0bd030">
+                    <input class="s-30e741d" type="checkbox" name="authorization_confirmed" value="yes" required/>
+                    I confirm that I am authorized to scan this target in accordance with platform security policies.
+                </label>
+                <label class="s-e0ff3b1">
+                    <input class="s-30e741d" type="checkbox" name="auto_authorize" value="1" checked/>
+                    Register / renew an active Safe Active authorization window for this asset (90 days).
+                </label>
+            </div>
+            <div class="s-f1eb02d">
+                <button type="button" class="btn btn-secondary btn-sm" data-action="close-launcher">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm">Launch Single Scan</button>
+            </div>
+        </form>
+
+        <!-- Mode 2: Batch Scan Form -->
+        <form class="s-6b99de8" id="form-batch" method="POST" action="{{ url_for('batch_scan') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <div class="form-group">
+                <label>Targets (One URL per line) <span class="s-497726e">*</span></label>
+                <textarea class="s-f6d8179" name="targets" required placeholder="https://site1.example.com&#10;https://site2.example.com"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Scan Profile</label>
+                <select class="s-9ea4b33" name="scan_mode">
+                    <option value="passive" selected>Passive Discovery</option>
+                    <option value="safe-active">Safe Active</option>
+                </select>
+            </div>
+            <div class="s-f1eb02d">
+                <button type="button" class="btn btn-secondary btn-sm" data-action="close-launcher">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm">Launch Batch Scans</button>
+            </div>
+        </form>
+
+        <!-- Mode 3: Scheduled Scan Form -->
+        <form class="s-6b99de8" id="form-scheduled" method="POST" action="{{ url_for('create_schedule') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <div class="form-group">
+                <label>Target URL <span class="s-497726e">*</span></label>
+                <input class="s-66aaed2" type="url" name="target_url" required placeholder="https://example.com"/>
+            </div>
+            <div class="s-8aed95a">
+                <div class="form-group">
+                    <label>Cadence Interval</label>
+                    <select class="s-9ea4b33" name="interval_hours">
+                        <option value="12">Every 12 Hours</option>
+                        <option value="24" selected>Daily (Every 24 Hours)</option>
+                        <option value="168">Weekly (Every 7 Days)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Scan Profile</label>
+                    <select class="s-9ea4b33" name="scan_mode">
+                        <option value="passive">Passive</option>
+                        <option value="safe-active" selected>Safe Active</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group s-56f4356">
+                <label class="s-b0bd030">
+                    <input class="s-30e741d" type="checkbox" name="auto_authorize" value="1" checked/>
+                    Authorize Safe Active audits on this target before scheduling (required for non-passive modes).
+                </label>
+            </div>
+            <div class="s-f1eb02d">
+                <button type="button" class="btn btn-secondary btn-sm" data-action="close-launcher">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm">Create Schedule</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

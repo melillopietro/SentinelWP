@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Initial Setup - Threat intelligence - SentinelWP{% endblock %}
+{% block content %}
+<div class="auth-shell">
+    <div class="auth-brand">
+        {{ brand_logo(60, 'setup') }}
+        <h1>Sentinel<span class="brand-wp">WP</span></h1>
+        <p>Initial Setup Wizard — Vulnerability data sources</p>
+    </div>
+    <ol class="wizard-steps" aria-label="Setup progress">
+        <li class="done">1 · Administrator</li>
+        <li class="current" aria-current="step">2 · Threat intelligence</li>
+    </ol>
+    <div class="auth-card">
+        <p class="s-6faae0c">
+            Optional. With these keys scans compare every detected plugin, theme and WordPress version
+            against the full Wordfence vulnerability database, and fill in missing severity scores from NVD.
+            Without them SentinelWP uses its built-in data only. You can add or change the keys later in Threat Intel.
+        </p>
+        <form method="POST" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label for="wf-key">Wordfence Intelligence API key</label>
+                <input id="wf-key" type="password" name="wordfence_api_key" value="" autocomplete="off"
+                       placeholder="{{ 'Saved — leave blank to keep' if wf_set else 'Paste the key (free at wordfence.com)' }}">
+                <p class="wizard-hint">Downloads the vulnerability feed. Wordfence allows only a few downloads a day, so SentinelWP checks the key with the first download, which starts as soon as you save.</p>
+            </div>
+            <div class="form-group">
+                <label for="nvd-key">NVD API key</label>
+                <input id="nvd-key" type="password" name="nvd_api_key" value="" autocomplete="off"
+                       placeholder="{{ 'Saved — leave blank to keep' if nvd_set else 'Paste the key (free at nvd.nist.gov)' }}">
+                <p class="wizard-hint">Raises the NVD limit from 5 to 50 requests every 30 seconds. The key is checked with NVD before it is saved.</p>
+            </div>
+            <div class="wizard-actions">
+                <button type="submit" name="action" value="skip" class="btn btn-secondary" formnovalidate>Skip for now</button>
+                <button type="submit" name="action" value="save" class="btn btn-primary">Save and continue</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

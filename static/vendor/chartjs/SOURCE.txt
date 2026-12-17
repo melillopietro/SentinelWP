@@ -1,0 +1,3 @@
+Chart.js 4.4.1 (MIT), vendored from https://registry.npmjs.org/chart.js/-/chart.js-4.4.1.tgz
+npm integrity: sha512-C74QN1bxwV1v2PEujhmKjOZ7iUM4w6BWs23Md/6aOZZSlwMzeCIDGuZay++rBgChYru7/+QFeoQW0fQoP534Dg==
+File: package/dist/chart.umd.js (served as chart.umd.min.js)

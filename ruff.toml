@@ -1,0 +1,10 @@
+# Static checks: `ruff check .` must report nothing.
+extend-exclude = ["data", "node_modules"]
+
+[lint]
+select = ["F", "E9"]
+
+[lint.per-file-ignores]
+# Pytest fixtures imported from another test module look like redefinitions,
+# and `with patch(...) as mock_x` often binds a mock only to keep it active.
+"tests/**" = ["F811", "F841"]

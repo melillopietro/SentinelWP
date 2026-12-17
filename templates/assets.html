@@ -1,0 +1,485 @@
+{% extends "base.html" %}
+{% block title %}Assets - SentinelWP Enterprise{% endblock %}
+{% block content %}
+<div class="workspace-header">
+    <div>
+        <h2>Asset Inventory &amp; Attack Surface</h2>
+        <p>Managed WordPress websites, organizational units, and data quality assurance.</p>
+    </div>
+    {% if session.get('role') in ('admin', 'analyst') %}
+    <div class="s-3efc987">
+        <button type="button" data-action="show" data-target="#add-asset-modal" class="btn btn-primary btn-sm">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            Add New Asset
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Workspace 2 Navigation Tabs -->
+<div class="workspace-tabs">
+    <a href="{{ url_for('assets', tab='inventory') }}" class="workspace-tab {% if active_tab == 'inventory' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+        All Assets
+        <span class="tab-badge">{{ assets | length }}</span>
+    </a>
+    <a href="{{ url_for('assets', tab='units') }}" class="workspace-tab {% if active_tab in ('bu', 'units') %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+        Business Units
+        <span class="tab-badge">{{ business_units | length }}</span>
+    </a>
+    <a href="{{ url_for('assets', tab='technologies') }}" class="workspace-tab {% if active_tab == 'technologies' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h10M4 18h10"/></svg>
+        Technologies
+        {% if technology_count %}<span class="tab-badge">{{ technology_count }}</span>{% endif %}
+    </a>
+    <a href="{{ url_for('assets', tab='quality') }}" class="workspace-tab {% if active_tab == 'quality' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        Data Quality &amp; Confidence
+        {% if open_dq_issues %}<span class="tab-badge s-678ddb8">{{ open_dq_issues | length }} issues</span>{% endif %}
+    </a>
+</div>
+
+{% if active_tab == 'technologies' %}
+<!-- TAB: TECHNOLOGY INVENTORY (portfolio-wide, canonical per asset) -->
+{% if technology_drill %}
+<div class="s-49f14f8">
+    <a href="{{ url_for('assets', tab='technologies', type_filter=tech_type_filter, tech_q=tech_q) }}" class="btn btn-secondary btn-sm">&larr; Back to technology catalog</a>
+</div>
+<div class="s-76139c8">
+    <h3 class="s-108f653">{{ technology_drill.name }}{% if technology_drill.version %} <span class="s-57abb71">v{{ technology_drill.version }}</span>{% else %} <span class="badge badge-warning">Version unknown</span>{% endif %}</h3>
+    <p class="s-58b17f4">{{ technology_drill.type_label }} &middot; {{ technology_assets | length }} asset(s)</p>
+</div>
+{% if technology_assets %}
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Asset</th>
+                <th>Hostname</th>
+                <th>Environment</th>
+                <th>Criticality</th>
+                <th>WP Tag</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for a in technology_assets %}
+            <tr>
+                <td><a href="{{ url_for('asset_detail', asset_id=a.id, tab='tech') }}"><strong>{{ a.display_name or a.hostname }}</strong></a></td>
+                <td class="s-bca09b1">{{ a.hostname }}</td>
+                <td><span class="badge badge-info">{{ a.environment }}</span></td>
+                <td>{{ a.criticality }}</td>
+                <td class="s-865c33f">{{ a.wp_version or '—' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="s-58b17f4">No assets linked to this technology entry.</p>
+{% endif %}
+
+{% else %}
+<div class="s-17f3c0a">
+    <p class="s-df0a026">
+        Canonical inventory per asset (one row per component). Each completed scan refreshes versions — rescanning will not leave duplicate version rows on the same site.
+    </p>
+    <form class="s-8319ee9" method="GET" action="{{ url_for('assets') }}">
+        <input type="hidden" name="tab" value="technologies"/>
+        <div class="s-471dcf6">
+            <label class="s-865c33f">Search name / version</label>
+            <input class="s-0137246" type="text" name="tech_q" value="{{ tech_q or '' }}" placeholder="woocommerce, 6.8.2, elementor…">
+        </div>
+        <div class="s-eb62184">
+            <label class="s-865c33f">Type</label>
+            <select class="s-0137246" name="type_filter">
+                <option value="">All types</option>
+                <option value="CMS" {% if tech_type_filter == 'CMS' %}selected{% endif %}>WordPress Core</option>
+                <option value="WORDPRESS_PLUGIN" {% if tech_type_filter == 'WORDPRESS_PLUGIN' %}selected{% endif %}>Plugins</option>
+                <option value="WORDPRESS_THEME" {% if tech_type_filter == 'WORDPRESS_THEME' %}selected{% endif %}>Themes</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+        {% if tech_q or tech_type_filter %}
+        <a href="{{ url_for('assets', tab='technologies') }}" class="btn btn-secondary btn-sm">Reset</a>
+        {% endif %}
+    </form>
+</div>
+{% if technology_catalog %}
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Component</th>
+                <th>Type</th>
+                <th>Version</th>
+                <th>Assets</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for t in technology_catalog %}
+            {% set drill_url = url_for('assets', tab='technologies', name=t.name, component_type=t.technology_type, version=t.version or '', type_filter=tech_type_filter, tech_q=tech_q) %}
+            <tr>
+                <td><a href="{{ drill_url }}" title="Show assets running this component"><strong>{{ t.name }}</strong></a></td>
+                <td><span class="badge badge-info">{{ t.type_label }}</span></td>
+                <td>{{ t.version or 'Unknown' }}</td>
+                <td><a href="{{ drill_url }}" class="badge badge-low s-80d654f">{{ t.asset_count }}</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="s-9fb3488">
+    {% if tech_q or tech_type_filter %}
+    No technologies match the current filters. <a class="s-391ef12" href="{{ url_for('assets', tab='technologies') }}">Reset filters</a>
+    {% else %}
+    No technologies recorded yet. Run passive or safe-active scans on your WordPress assets to populate the inventory (core, plugins and themes).
+    {% endif %}
+</p>
+{% endif %}
+{% endif %}
+
+{% elif active_tab in ('bu', 'units') %}
+<!-- TAB 2: BUSINESS UNITS -->
+<div class="s-76139c8">
+    <h3 class="s-799d6f2">Organizational Business Units</h3>
+    {% if session.get('role') in ('admin', 'analyst') %}
+    <form class="s-599c6c2" method="POST" action="{{ url_for('create_business_unit') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group s-1169661">
+            <label class="s-6cb285c">Name</label>
+            <input class="s-0466783" type="text" name="name" required placeholder="Finance IT">
+        </div>
+        <div class="form-group s-1169661">
+            <label class="s-6cb285c">Code</label>
+            <input class="s-0466783" type="text" name="code" required placeholder="FIN-IT">
+        </div>
+        <div class="form-group s-1169661">
+            <label class="s-6cb285c">Criticality</label>
+            <select class="s-0466783" name="criticality">
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+                <option value="low">Low</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Create Unit</button>
+    </form>
+    {% endif %}
+    {% if business_units %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Business Unit</th>
+                    <th>Code</th>
+                    <th>Criticality</th>
+                    <th>Owner</th>
+                    <th>Created</th>
+                    {% if session.get('role') in ('admin', 'analyst') %}<th class="s-54c2afb">Actions</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for bu in business_units %}
+                <tr>
+                    <td><strong>{{ bu.name }}</strong></td>
+                    <td class="s-72126da">{{ bu.code }}</td>
+                    <td>
+                        <span class="badge {% if bu.criticality == 'critical' %}badge-critical{% elif bu.criticality == 'high' %}badge-high{% else %}badge-info{% endif %}">
+                            {{ bu.criticality }}
+                        </span>
+                    </td>
+                    <td class="s-ce14cb2">{{ (user_names.get(bu.owner_user_id) or 'Unknown user') if bu.owner_user_id else 'Unassigned' }}</td>
+                    <td class="s-2bb5163">{{ bu.created_at[:10] if bu.created_at else '-' }}</td>
+                    {% if session.get('role') in ('admin', 'analyst') %}
+                    <td class="s-54c2afb">
+                        <details class="s-e3a0e66">
+                            <summary class="btn btn-secondary btn-sm s-ead6e88">Edit</summary>
+                            <form class="s-dac449b" method="POST" action="{{ url_for('edit_business_unit', bu_id=bu.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="s-fdf33f2">
+                                    <label class="s-7491483">Name</label>
+                                    <input class="s-b4b3221" type="text" name="name" value="{{ bu.name }}" required>
+                                </div>
+                                <div class="s-fdf33f2">
+                                    <label class="s-7491483">Criticality</label>
+                                    <select class="s-b4b3221" name="criticality">
+                                        <option value="low" {% if bu.criticality == 'low' %}selected{% endif %}>Low</option>
+                                        <option value="medium" {% if bu.criticality == 'medium' %}selected{% endif %}>Medium</option>
+                                        <option value="high" {% if bu.criticality == 'high' %}selected{% endif %}>High</option>
+                                        <option value="critical" {% if bu.criticality == 'critical' %}selected{% endif %}>Critical</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm s-11a5081">Save</button>
+                            </form>
+                        </details>
+                        {% if session.get('role') == 'admin' %}
+                        <form class="s-cccfa45" method="POST" action="{{ url_for('delete_business_unit_route', bu_id=bu.id) }}" data-confirm="Delete this Business Unit? Assets must be unassigned first.">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-danger btn-sm s-cd7c315">Delete</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="s-58b17f4">No Business Units configured yet. Create one above to populate Executive Report distribution.</p>
+    {% endif %}
+</div>
+
+{% elif active_tab == 'quality' %}
+<!-- TAB 3: DATA QUALITY & CONFIDENCE (CONSOLIDATING DATA_QUALITY_DASHBOARD) -->
+<div class="s-39521ee">
+    <div class="stat-card">
+        <div class="label">Open Issues</div>
+        <div class="value s-497726e">{{ open_dq_issues | length }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Resolved Issues</div>
+        <div class="value s-5a45298">{{ resolved_dq_issues | length }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Total Flagged Issues</div>
+        <div class="value">{{ (open_dq_issues | length) + (resolved_dq_issues | length) }}</div>
+    </div>
+</div>
+
+<div class="s-151eca7">
+    <h3 class="s-799d6f2">Asset Data Quality Log</h3>
+    {% if open_dq_issues %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Asset ID</th>
+                    <th>Field</th>
+                    <th>Severity</th>
+                    <th>Issue Description</th>
+                    <th>Flagged At</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for issue in open_dq_issues %}
+                <tr>
+                    <td class="s-72126da"><a href="{{ url_for('asset_detail', asset_id=issue.asset_id) }}">{{ issue.asset_id[:8] }}</a></td>
+                    <td><code>{{ issue.field_name }}</code></td>
+                    <td><span class="badge badge-warning">{{ issue.severity }}</span></td>
+                    <td>{{ issue.description }}</td>
+                    <td class="s-2bb5163">{{ issue.created_at|fmt_dt if issue.created_at else '-' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="s-fdc0c31">
+        ✓ No unresolved data quality issues detected across monitored assets.
+    </p>
+    {% endif %}
+</div>
+
+{% else %}
+<!-- TAB 1: ALL ASSETS (DEFAULT) -->
+<!-- Filters Card -->
+<div class="card s-c029784">
+    <form class="s-8319ee9" method="GET" action="{{ url_for('assets') }}">
+        <input type="hidden" name="tab" value="inventory"/>
+        <div class="s-191596c">
+            <label class="s-7258e7c">Search Host / URL / Tag</label>
+            <input class="s-0137246" type="text" name="q" value="{{ filters.query or '' }}" placeholder="Filter by host, canonical URL, tag...">
+        </div>
+        <div class="s-aae0403">
+            <label class="s-7258e7c">Environment</label>
+            <select class="s-0137246" name="environment">
+                <option value="">All Environments</option>
+                <option value="production" {% if filters.environment == 'production' %}selected{% endif %}>Production</option>
+                <option value="staging" {% if filters.environment == 'staging' %}selected{% endif %}>Staging</option>
+                <option value="development" {% if filters.environment == 'development' %}selected{% endif %}>Development</option>
+                <option value="internal" {% if filters.environment == 'internal' %}selected{% endif %}>Internal</option>
+            </select>
+        </div>
+        <div class="s-aae0403">
+            <label class="s-7258e7c">Criticality</label>
+            <select class="s-0137246" name="criticality">
+                <option value="">All Criticalities</option>
+                <option value="critical" {% if filters.criticality == 'critical' %}selected{% endif %}>Critical</option>
+                <option value="high" {% if filters.criticality == 'high' %}selected{% endif %}>High</option>
+                <option value="medium" {% if filters.criticality == 'medium' %}selected{% endif %}>Medium</option>
+                <option value="low" {% if filters.criticality == 'low' %}selected{% endif %}>Low</option>
+            </select>
+        </div>
+        <div class="s-aae0403">
+            <label class="s-7258e7c">Authorization</label>
+            <select class="s-0137246" name="authorization_status">
+                <option value="">All Statuses</option>
+                <option value="authorized" {% if filters.authorization_status == 'authorized' %}selected{% endif %}>Authorized</option>
+                <option value="unauthorized" {% if filters.authorization_status == 'unauthorized' %}selected{% endif %}>Unauthorized</option>
+                <option value="pending" {% if filters.authorization_status == 'pending' %}selected{% endif %}>Pending</option>
+                <option value="expired" {% if filters.authorization_status == 'expired' %}selected{% endif %}>Expired</option>
+            </select>
+        </div>
+        <div class="s-aae0403">
+            <label class="s-7258e7c">Monitoring</label>
+            <select class="s-0137246" name="monitoring">
+                <option value="">All Monitoring</option>
+                <option value="enabled" {% if filters.monitoring == 'enabled' %}selected{% endif %}>Actively Monitored</option>
+                <option value="paused" {% if filters.monitoring == 'paused' %}selected{% endif %}>Paused</option>
+                <option value="attention" {% if filters.monitoring == 'attention' %}selected{% endif %}>Needs Attention</option>
+                <option value="failed" {% if filters.monitoring == 'failed' %}selected{% endif %}>Last Scan Failed</option>
+            </select>
+        </div>
+        <div class="s-a76d597">
+            <button type="submit" class="btn btn-secondary btn-sm s-a8b481c">Filter</button>
+            <a href="{{ url_for('assets') }}" class="btn btn-secondary btn-sm s-a8b481c">Reset</a>
+        </div>
+    </form>
+</div>
+
+<!-- Assets Table -->
+{% if assets %}
+<div class="table-wrap">
+<table class="s-05e3218">
+    <thead>
+        <tr class="s-102ecef">
+            <th class="s-fdf20b9">Target &amp; Canonical URL</th>
+            <th class="s-fdf20b9">Environment</th>
+            <th class="s-fdf20b9">Criticality</th>
+            <th class="s-fdf20b9">Authorization</th>
+            <th class="s-fdf20b9">Owners</th>
+            <th class="s-01b0b7a">Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for a in assets %}
+        <tr class="s-0a5ea03">
+            <td class="s-fdf20b9">
+                <div class="s-b45dbcb">
+                    <a class="s-1c9c449" href="{{ url_for('asset_detail', asset_id=a.id) }}">{{ a.display_name or a.hostname }}</a>
+                </div>
+                <div class="s-6782b1d">
+                    {{ a.canonical_url }}
+                </div>
+                {% if a.tags %}
+                <div class="s-1b1b032">
+                    {% for tag in a.tags.split(',') %}
+                    <span class="s-f2d2ef9">{{ tag.strip() }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </td>
+            <td class="s-fdf20b9">
+                <span class="s-dcd7408 {% if a.environment == 'production' %}s-b2e7935{% elif a.environment == 'staging' %}s-e83b095{% else %}s-fd2f63d{% endif %}">
+                    {{ a.environment }}
+                </span>
+            </td>
+            <td class="s-fdf20b9">
+                <span class="badge {% if a.criticality == 'critical' %}badge-critical{% elif a.criticality == 'high' %}badge-high{% elif a.criticality == 'medium' %}badge-medium{% else %}badge-low{% endif %}">
+                    {{ a.criticality }}
+                </span>
+            </td>
+            <td class="s-fdf20b9">
+                {% if a.authorization_status == 'authorized' %}
+                <span class="s-bea73cf">
+                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    Authorized
+                </span>
+                {% elif a.authorization_status == 'expired' %}
+                <span class="s-c36a96d">Expired</span>
+                {% elif a.authorization_status == 'pending' %}
+                <span class="s-c36a96d">Pending</span>
+                {% else %}
+                <span class="s-7491483">Unauthorized</span>
+                {% endif %}
+            </td>
+            <td class="s-70d6cde">
+                <div>Biz: {{ a.business_owner or '-' }}</div>
+                <div class="s-5872de2">Tech: {{ a.technical_owner or '-' }}</div>
+            </td>
+            <td class="s-01b0b7a">
+                <div class="s-6bf2313">
+                    <a href="{{ url_for('asset_detail', asset_id=a.id) }}" class="btn btn-secondary btn-sm">Details</a>
+                    {% if session.get('role') in ('admin', 'analyst') %}
+                    <form class="s-cccfa45" method="POST" action="{{ url_for('new_scan') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                        <input type="hidden" name="target_url" value="{{ a.canonical_url }}"/>
+                        <input type="hidden" name="scan_mode" value="{% if a.authorization_status == 'authorized' %}safe-active{% else %}passive{% endif %}"/>
+                        <button type="submit" class="btn btn-secondary btn-sm" title="Quick scan this asset">Scan</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<div class="s-7721e63">
+    <p class="s-63e5a8a">No assets match your search criteria.</p>
+    {% if session.get('role') in ('admin', 'analyst') %}
+    <button type="button" data-action="show" data-target="#add-asset-modal" class="btn btn-primary btn-sm">+ Add Asset</button>
+    {% endif %}
+</div>
+{% endif %}
+{% endif %}
+
+<!-- Add Asset Modal Dialog -->
+<div id="add-asset-modal" class="modal-backdrop">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3>Register New WordPress Asset</h3>
+            <button type="button" class="modal-close-btn" aria-label="Close" data-action="hide" data-target="#add-asset-modal">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('create_asset') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <div class="form-group">
+                <label>Target URL <span class="s-497726e">*</span></label>
+                <input class="s-66aaed2" type="url" name="target_url" required placeholder="https://example.com"/>
+            </div>
+            <div class="s-b4f96c7">
+                <div class="form-group">
+                    <label>Environment</label>
+                    <select class="s-9ea4b33" name="environment">
+                        <option value="production">Production</option>
+                        <option value="staging">Staging</option>
+                        <option value="development">Development</option>
+                        <option value="internal">Internal</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Criticality</label>
+                    <select class="s-9ea4b33" name="criticality">
+                        <option value="critical">Critical</option>
+                        <option value="high">High</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="low">Low</option>
+                    </select>
+                </div>
+            </div>
+            <div class="s-b4f96c7">
+                <div class="form-group">
+                    <label>Business Owner</label>
+                    <input class="s-0137246" type="text" name="business_owner" placeholder="e.g. Marketing Lead"/>
+                </div>
+                <div class="form-group">
+                    <label>Technical Owner</label>
+                    <input class="s-0137246" type="text" name="technical_owner" placeholder="e.g. DevOps Engineer"/>
+                </div>
+            </div>
+            <div class="form-group s-49f14f8">
+                <label>Tags (comma-separated)</label>
+                <input class="s-0137246" type="text" name="tags" placeholder="ecommerce, corporate-blog, customer-facing"/>
+            </div>
+            <div class="s-26e71b7">
+                <button type="button" class="btn btn-secondary btn-sm" data-action="hide" data-target="#add-asset-modal">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm">Register Asset</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,395 @@
+{% extends "base.html" %}
+{% block title %}Vulnerabilities - SentinelWP Enterprise{% endblock %}
+{% block content %}
+<div class="workspace-header">
+    <div>
+        <h2>Vulnerabilities &amp; Exposure Governance</h2>
+        <p>Centralized findings triage, remediation velocity, SLA compliance, and risk exceptions.</p>
+    </div>
+    <div class="s-3efc987">
+        <a href="{{ url_for('scan_history') }}" class="btn btn-secondary btn-sm">Scan Queue</a>
+    </div>
+</div>
+
+<!-- Workspace 3 Navigation Tabs -->
+<div class="workspace-tabs">
+    <a href="{{ url_for('findings_list', tab='all') }}" class="workspace-tab {% if active_tab == 'all' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        All Findings
+        <span class="tab-badge">{{ total_count }}</span>
+    </a>
+    <a href="{{ url_for('findings_list', tab='critical') }}" class="workspace-tab {% if active_tab == 'critical' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        Critical &amp; High
+        <span class="tab-badge s-678ddb8">P1 / KEV</span>
+    </a>
+    <a href="{{ url_for('findings_list', tab='remediation') }}" class="workspace-tab {% if active_tab == 'remediation' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+        Remediation Backlog
+        {% if total_remediations %}<span class="tab-badge">{{ total_remediations }}</span>{% endif %}
+    </a>
+    <a href="{{ url_for('findings_list', tab='sla') }}" class="workspace-tab {% if active_tab == 'sla' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        SLA Governance
+        {% if breached_count > 0 %}<span class="tab-badge s-678ddb8">{{ breached_count }} breached</span>{% endif %}
+    </a>
+    <a href="{{ url_for('findings_list', tab='exceptions') }}" class="workspace-tab {% if active_tab == 'exceptions' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        Risk Exceptions
+        <span class="tab-badge">{{ risk_acceptances | length }}</span>
+    </a>
+</div>
+
+{% if active_tab == 'remediation' %}
+<!-- TAB 3: REMEDIATION BACKLOG (CONSOLIDATING REMEDIATION.HTML) -->
+<div class="stats-grid s-5e41448">
+    <div class="stat-card">
+        <div class="label">Total Tasks</div>
+        <div class="value">{{ total_remediations }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">In Progress</div>
+        <div class="value s-52df2b0">{{ in_progress_count }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Pending Verification</div>
+        <div class="value s-7c7ba87">{{ pending_verification_count }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Completed</div>
+        <div class="value s-5a45298">{{ completed_remediations_count }}</div>
+    </div>
+</div>
+
+<div class="s-151eca7">
+    <h3 class="s-799d6f2">Active Remediation Actions</h3>
+    {% if remediations %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Finding</th>
+                    <th>Status</th>
+                    <th>Verification</th>
+                    <th>Assignee</th>
+                    <th>Created</th>
+                    <th class="s-54c2afb">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in remediations %}
+                <tr>
+                    <td><a href="{{ url_for('finding_detail', finding_id=r.finding_id) }}">{{ finding_titles.get(r.finding_id, 'Finding') }}</a></td>
+                    <td><span class="badge badge-info">{{ r.status|humanize }}</span></td>
+                    <td><span class="badge {% if r.verification_status == 'verified' %}badge-success{% else %}badge-warning{% endif %}">{{ r.verification_status|humanize('Unverified') }}</span></td>
+                    <td>{{ user_names.get(r.owner_user_id, 'Unknown user') if r.owner_user_id else (r.owner_external or 'Unassigned') }}</td>
+                    <td class="s-2bb5163">{{ r.created_at[:10] if r.created_at else '-' }}</td>
+                    <td class="s-54c2afb">
+                        <a href="{{ url_for('finding_detail', finding_id=r.finding_id) }}" class="btn btn-secondary btn-sm">View Finding</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <strong>No remediation work in progress.</strong>
+        <p>Start remediation from a finding: open it and move it to In Progress, or select several findings and use the bulk action.</p>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('findings_list', tab='critical') }}">Review critical &amp; high findings</a>
+    </div>
+    {% endif %}
+</div>
+
+{% elif active_tab == 'sla' %}
+<!-- TAB 4: SLA GOVERNANCE (CONSOLIDATING SLA.HTML) -->
+<div class="stats-grid s-5e41448">
+    <div class="stat-card">
+        <div class="label">On Track</div>
+        <div class="value s-5a45298">{{ on_track_count }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Warning (Near Due)</div>
+        <div class="value s-52df2b0">{{ warning_count }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Breached</div>
+        <div class="value s-497726e">{{ breached_count }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Paused</div>
+        <div class="value s-5872de2">{{ paused_count }}</div>
+    </div>
+</div>
+
+<div class="s-76139c8">
+    <h3 class="s-799d6f2">SLA Policy Definitions</h3>
+    {% if sla_policies %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Priority Band</th>
+                    <th>Max Days to Resolve</th>
+                    <th>Warning Threshold (Days)</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in sla_policies %}
+                <tr>
+                    <td><span class="badge badge-critical">{{ p.priority_band }}</span></td>
+                    <td><strong>{{ p.remediation_target_days }} days</strong></td>
+                    <td>{{ p.warning_threshold_days }} days</td>
+                    <td class="s-ce14cb2">{{ p.description or 'Standard policy' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="s-58b17f4">Standard enterprise SLA policy active: P1 (7 days), P2 (30 days), P3 (90 days).</p>
+    {% endif %}
+</div>
+
+{% elif active_tab == 'exceptions' %}
+<!-- TAB 5: RISK EXCEPTIONS (CONSOLIDATING RISK_ACCEPTANCES.HTML) -->
+<div class="s-151eca7">
+    <h3 class="s-799d6f2">Authorized Risk Exceptions &amp; Waivers</h3>
+    {% if risk_acceptances %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Finding</th>
+                    <th>Status</th>
+                    <th>Approved By</th>
+                    <th>Expires At</th>
+                    <th>Justification</th>
+                    <th class="s-54c2afb">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ra in risk_acceptances %}
+                <tr>
+                    <td><a href="{{ url_for('finding_detail', finding_id=ra.finding_id) }}">{{ finding_titles.get(ra.finding_id, 'Finding') }}</a></td>
+                    <td><span class="badge {% if ra.status == 'APPROVED' %}badge-success{% elif ra.status == 'PENDING' %}badge-warning{% else %}badge-info{% endif %}">{{ ra.status|humanize }}</span></td>
+                    <td>{{ user_names.get(ra.approved_by, ra.approved_by) if ra.approved_by else '-' }}</td>
+                    <td class="s-2bb5163">{{ ra.expiration_date[:10] if ra.expiration_date else '-' }}</td>
+                    <td class="s-2e59252">{{ ra.justification }}</td>
+                    <td class="s-54c2afb">
+                        <a href="{{ url_for('finding_detail', finding_id=ra.finding_id) }}" class="btn btn-secondary btn-sm">Inspect</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <strong>No risk exceptions on file.</strong>
+        <p>Risk acceptances are requested from a finding's detail page and need approval by a different admin.</p>
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('findings_list', tab='all') }}">Browse findings</a>
+    </div>
+    {% endif %}
+</div>
+
+{% else %}
+<!-- TAB 1 & TAB 2: FINDINGS TABLE (ALL / CRITICAL) -->
+{% if active_tab == 'critical' %}
+<p class="fl-scope">Showing findings that are <strong>Critical or High</strong> severity, in the <strong>P1</strong> priority band, or listed in <strong>CISA KEV</strong>.</p>
+{% endif %}
+<!-- Filters Toolbar -->
+<div class="fl-filters">
+    <form method="GET" action="{{ url_for('findings_list') }}" class="fl-filter-form">
+        <input type="hidden" name="tab" value="{{ active_tab }}"/>
+        {% if sort != 'priority' %}<input type="hidden" name="sort" value="{{ sort }}"/>{% endif %}
+        {% if request.args.get('dir') %}<input type="hidden" name="dir" value="{{ sort_dir }}"/>{% endif %}
+        {% if request.args.get('page_size') %}<input type="hidden" name="page_size" value="{{ page_size }}"/>{% endif %}
+        {% for keep in ('asset_id', 'category', 'priority_band', 'kev', 'window', 'created_after') %}
+        {% if request.args.get(keep) %}<input type="hidden" name="{{ keep }}" value="{{ request.args.get(keep) }}"/>{% endif %}
+        {% endfor %}
+        <div class="fl-field fl-field-wide">
+            <label for="fl-search">Search CVE / Title</label>
+            <input id="fl-search" type="text" name="search" value="{{ filters.search or '' }}" placeholder="Search by title, CVE, plugin...">
+        </div>
+        <div class="fl-field">
+            <label for="fl-severity">Severity</label>
+            <select id="fl-severity" name="severity">
+                <option value="">All Severities</option>
+                {% for sev in ('critical', 'high', 'medium', 'low', 'info') %}
+                <option value="{{ sev }}" {% if filters.severity == sev %}selected{% endif %}>{{ sev|humanize }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="fl-field">
+            <label for="fl-status">Status</label>
+            <select id="fl-status" name="status">
+                <option value="">All Statuses</option>
+                {% for st in status_options %}
+                <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st|humanize }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="fl-field">
+            <label for="fl-sla">SLA State</label>
+            <select id="fl-sla" name="sla_status">
+                <option value="">All SLA</option>
+                {% for sl in ('ON_TRACK', 'WARNING', 'BREACHED', 'PAUSED') %}
+                <option value="{{ sl }}" {% if filters.sla_status == sl %}selected{% endif %}>{{ sl|humanize }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="fl-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+            <a href="{{ url_for('findings_list', tab=active_tab) }}" class="btn btn-secondary btn-sm">Reset</a>
+        </div>
+    </form>
+    {% set chips = [] %}
+    {% if filters.asset_id %}{% set _ = chips.append(('Asset', asset_labels.get(filters.asset_id) or 'selected asset')) %}{% endif %}
+    {% if filters.category %}{% set _ = chips.append(('Category', filters.category|humanize)) %}{% endif %}
+    {% if filters.priority_band %}{% set _ = chips.append(('Priority', filters.priority_band)) %}{% endif %}
+    {% if filters.kev %}{% set _ = chips.append(('CISA KEV', 'only')) %}{% endif %}
+    {% if request.args.get('window') == '24h' %}{% set _ = chips.append(('Discovered', 'last 24 hours')) %}{% endif %}
+    {% if chips %}
+    <div class="fl-chips" aria-label="Active filters">
+        {% for label, value in chips %}<span class="fl-chip">{{ label }}: <strong>{{ value }}</strong></span>{% endfor %}
+        <a href="{{ url_for('findings_list', tab=active_tab) }}" class="fl-chip-clear">Clear all</a>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Findings Master Table -->
+{% if findings %}
+{% set return_to = url_for('findings_list', page=page, sort=sort, dir=sort_dir, **view_args) %}
+{% if can_write %}
+<form id="bulk-form" method="POST" action="{{ url_for('bulk_finding_status') }}" class="fl-bulk" data-bulk-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+    <input type="hidden" name="return_to" value="{{ return_to }}"/>
+    <span class="fl-bulk-count" data-bulk-count aria-live="polite">0 selected</span>
+    {% for st in bulk_statuses %}
+    <button type="submit" name="new_status" value="{{ st }}" class="btn btn-secondary btn-sm" data-bulk-action disabled>Mark {{ st|humanize }}</button>
+    {% endfor %}
+</form>
+{% endif %}
+<div class="table-wrap">
+<table class="fl-table">
+    <thead>
+        <tr>
+            {% if can_write %}
+            <th class="fl-check"><input type="checkbox" aria-label="Select all findings on this page" data-bulk-all form="bulk-form"></th>
+            {% endif %}
+            {% macro sort_th(key, label) -%}
+            {%- set is_active = sort == key -%}
+            {%- set next_dir = ('desc' if sort_dir == 'asc' else 'asc') if is_active else ('asc' if key == 'sla' else 'desc') -%}
+            <th aria-sort="{{ ('ascending' if sort_dir == 'asc' else 'descending') if is_active else 'none' }}">
+                <a class="fl-sort{% if is_active %} active{% endif %}" href="{{ url_for('findings_list', sort=key, dir=next_dir, **view_args) }}">{{ label }}<span class="fl-sort-ind" aria-hidden="true">{% if is_active %}{{ '▲' if sort_dir == 'asc' else '▼' }}{% else %}↕{% endif %}</span></a>
+            </th>
+            {%- endmacro %}
+            {{ sort_th('severity', 'Severity') }}
+            <th>Vulnerability Title</th>
+            <th>Affected Asset</th>
+            <th>Category</th>
+            {{ sort_th('priority', 'Priority') }}
+            {{ sort_th('sla', 'SLA') }}
+            <th>Status</th>
+            <th>Confidence</th>
+            {{ sort_th('discovered', 'Discovered') }}
+            <th class="s-54c2afb">Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for f in findings %}
+        {% set sev = f.severity.value if f.severity.value is defined else f.severity %}
+        <tr>
+            {% if can_write %}
+            <td class="fl-check"><input type="checkbox" name="finding_ids" value="{{ f.id }}" form="bulk-form" aria-label="Select {{ f.title }}" data-bulk-item></td>
+            {% endif %}
+            <td>
+                <span class="badge badge-{{ sev }}">{{ sev|upper }}</span>
+                {% if f.kev %}
+                <span class="badge badge-critical s-46cec89" title="CISA Known Exploited Vulnerability">KEV</span>
+                {% endif %}
+            </td>
+            <td class="fl-title">
+                <div class="s-b45dbcb">
+                    <a href="{{ url_for('finding_detail', finding_id=f.id) }}">{{ f.title }}</a>
+                </div>
+                {% if f.cve_id %}
+                <div class="fl-cve">{{ f.cve_id }}</div>
+                {% endif %}
+            </td>
+            <td>
+                {% if f.asset_id %}
+                <a href="{{ url_for('asset_detail', asset_id=f.asset_id) }}" class="fl-asset" title="{{ asset_labels.get(f.asset_id, 'Asset') }}">
+                    {{ asset_labels.get(f.asset_id) or 'Unknown asset' }}
+                </a>
+                {% else %}
+                <span class="s-2bb5163">-</span>
+                {% endif %}
+            </td>
+            <td class="s-ef3783e">{{ f.category|humanize }}</td>
+            <td><span class="badge {% if f.priority_band == 'P1' %}badge-critical{% elif f.priority_band == 'P2' %}badge-high{% elif f.priority_band == 'P3' %}badge-medium{% else %}badge-info{% endif %}">{{ f.priority_band or '-' }}</span></td>
+            <td>
+                {% if f.sla_status == 'BREACHED' %}
+                <span class="badge badge-critical">Breached</span>
+                {% elif f.sla_status == 'WARNING' %}
+                <span class="badge badge-warning">Warning</span>
+                {% elif f.sla_status == 'ON_TRACK' %}
+                <span class="badge badge-success">On Track</span>
+                {% else %}
+                <span class="badge badge-info">{{ f.sla_status|humanize('N/A') }}</span>
+                {% endif %}
+                {% if f.sla_due_at %}<div class="fl-sub">due {{ f.sla_due_at|fmt_dt }}</div>{% endif %}
+            </td>
+            <td class="s-2d30a69">{{ f.status|humanize }}</td>
+            <td><span class="fl-conf">{{ f.confidence|confidence }}</span></td>
+            <td class="s-2bb5163">{{ (f.created_at or '')[:10] }}</td>
+            <td class="s-54c2afb">
+                <a href="{{ url_for('finding_detail', finding_id=f.id) }}" class="btn btn-secondary btn-sm">Triage</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% if total_pages > 1 or total_count > 0 %}
+<nav class="fl-pager" aria-label="Findings pagination">
+    <span class="fl-pager-info">
+        Showing {{ (page - 1) * page_size + 1 }}–{{ [page * page_size, total_count]|min }} of {{ total_count }}
+    </span>
+    {% if total_pages > 1 %}
+    <div class="fl-pager-links">
+        {% if page > 1 %}
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('findings_list', page=page - 1, sort=sort, dir=sort_dir, **view_args) }}" rel="prev">&larr; Previous</a>
+        {% else %}<span class="btn btn-secondary btn-sm" aria-disabled="true">&larr; Previous</span>{% endif %}
+        <span class="fl-pager-page">Page {{ page }} of {{ total_pages }}</span>
+        {% if page < total_pages %}
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('findings_list', page=page + 1, sort=sort, dir=sort_dir, **view_args) }}" rel="next">Next &rarr;</a>
+        {% else %}<span class="btn btn-secondary btn-sm" aria-disabled="true">Next &rarr;</span>{% endif %}
+    </div>
+    {% endif %}
+</nav>
+{% endif %}
+{% elif page > 1 and total_count > 0 %}
+<div class="empty-state">
+    <strong>This page is past the end of the results.</strong>
+    <p>There are {{ total_count }} matching findings across {{ total_pages }} page(s).</p>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('findings_list', page=1, sort=sort, dir=sort_dir, **view_args) }}">Go to the first page</a>
+</div>
+{% else %}
+<div class="empty-state">
+    {% if request.args.get('search') or filters.status or filters.severity or filters.sla_status or filters.asset_id or filters.category or filters.priority_band or filters.kev %}
+    <strong>No findings match these filters.</strong>
+    <p>Try a broader search or clear the filters.</p>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('findings_list', tab=active_tab) }}">Clear filters</a>
+    {% else %}
+    <strong>No findings yet.</strong>
+    <p>Run a scan against one of your assets to populate this view.</p>
+    {% if can_write %}<a class="btn btn-primary btn-sm" href="{{ url_for('new_scan') }}">Start a scan</a>{% endif %}
+    {% endif %}
+</div>
+{% endif %}
+{% endif %}
+
+{% endblock %}

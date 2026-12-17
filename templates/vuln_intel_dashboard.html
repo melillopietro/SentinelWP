@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}Threat Intelligence - SentinelWP Enterprise{% endblock %}
+{% block content %}
+<div class="workspace-header">
+    <div>
+        <h2>Threat Intelligence &amp; Advisories</h2>
+        <p>Global vulnerability feeds, CISA KEV exploit telemetry, and automated reassessment status.</p>
+    </div>
+    {% if session.get('role') == 'admin' %}
+    <div class="s-3efc987">
+        <form class="s-1169661" method="POST" action="/vuln-intel/sync">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-primary btn-sm">Sync Feeds Now</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Workspace 5 Navigation Tabs -->
+<div class="workspace-tabs">
+    <a href="{{ url_for('vuln_intel_dashboard', tab='overview') }}" class="workspace-tab {% if active_tab == 'overview' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        Feed Telemetry &amp; Health
+    </a>
+    <a href="{{ url_for('vuln_intel_dashboard', tab='database') }}" class="workspace-tab {% if active_tab == 'database' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2 1 3 3 3h10c2 0 3-1 3-3V7M4 7c0-2 1-3 3-3h10c2 0 3 1 3 3M4 7h16"/></svg>
+        CVE Advisory Database
+        <span class="tab-badge">{{ stats.total_records }} records</span>
+    </a>
+    <a href="{{ url_for('vuln_intel_dashboard', tab='reassessment') }}" class="workspace-tab {% if active_tab == 'reassessment' %}active{% endif %}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        Reassessment Queue
+        <span class="tab-badge">{{ outbox_pending }} pending</span>
+    </a>
+</div>
+
+{% if is_stale %}
+<div class="s-20760f9">
+    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+    <strong>Warning:</strong> Vulnerability intelligence database is stale. Run a manual sync or verify Celery worker connectivity.
+</div>
+{% endif %}
+
+<!-- Exploitability Scope Notice: Clearly distinguishing Catalog vs Monitored -->
+<div class="s-61b7adf">
+    <div class="s-ead6fb9">
+        <strong class="s-3c6f5e4">Data Scope Classification:</strong>
+        <span class="s-7d26275"><span class="badge badge-critical">CISA KEV</span> In-the-Wild Exploits</span>
+        <span class="s-f51c5ca"><span class="badge badge-warning">Observed</span> Active on Your Assets</span>
+        <span class="s-f51c5ca"><span class="badge badge-info">Catalog</span> Intelligence Only</span>
+    </div>
+    <a class="s-eb5cb58" href="{{ url_for('findings_list') }}">View Active Asset Exposures &rarr;</a>
+</div>
+
+{% if active_tab == 'database' %}
+<!-- TAB 2: CVE DATABASE SEARCH (CONSOLIDATING VULN_INTEL_LIST.HTML) -->
+<div class="card s-b38646f">
+    <form class="s-8319ee9" method="GET" action="{{ url_for('vuln_intel_dashboard') }}">
+        <input type="hidden" name="tab" value="database"/>
+        <div class="s-471dcf6">
+            <label class="s-7258e7c">Search CVE / Keyword / Plugin</label>
+            <input class="s-0137246" type="text" name="q" value="{{ request.args.get('q', '') }}" placeholder="e.g. CVE-2024-, elementor, sql injection...">
+        </div>
+        <div class="s-aae0403">
+            <label class="s-7258e7c">Software Type</label>
+            <select class="s-0137246" name="software_type">
+                <option value="">All Types</option>
+                <option value="plugin" {% if request.args.get('software_type') == 'plugin' %}selected{% endif %}>Plugin</option>
+                <option value="theme" {% if request.args.get('software_type') == 'theme' %}selected{% endif %}>Theme</option>
+                <option value="core" {% if request.args.get('software_type') == 'core' %}selected{% endif %}>WordPress Core</option>
+            </select>
+        </div>
+        <div class="s-a76d597">
+            <button type="submit" class="btn btn-secondary btn-sm s-a8b481c">Search</button>
+            <a href="{{ url_for('vuln_intel_dashboard', tab='database') }}" class="btn btn-secondary btn-sm s-a8b481c">Reset</a>
+        </div>
+    </form>
+</div>
+
+{% if vulnerabilities %}
+<div class="table-wrap">
+<table>
+    <thead>
+        <tr>
+            <th>CVE ID</th>
+            <th>Title</th>
+            <th>Software Type</th>
+            <th>CVSS Score</th>
+            <th>CISA KEV</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for v in vulnerabilities %}
+        <tr>
+            <td class="s-cbcb074"><a href="https://nvd.nist.gov/vuln/detail/{{ v.cve_id }}" target="_blank" rel="noopener">{{ v.cve_id }}</a></td>
+            <td>{{ v.title or 'WordPress Advisory' }}</td>
+            <td><span class="badge badge-info">{{ v.software_type }}</span></td>
+            <td><strong>{{ v.cvss_score or '-' }}</strong></td>
+            <td>
+                {% if v.is_cisa_kev %}
+                <span class="badge badge-critical">CISA KEV EXPLOIT</span>
+                {% else %}
+                <span class="s-2bb5163">No</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<div class="s-30eedb6">
+    <p class="s-5872de2">No advisories matched your search query. Search across 38,000+ cached WordPress vulnerabilities.</p>
+</div>
+{% endif %}
+
+{% elif active_tab == 'reassessment' %}
+<!-- TAB 3: REASSESSMENT OUTBOX QUEUE -->
+<div class="stats-grid s-7137c3b">
+    <div class="stat-card">
+        <div class="label">Pending Reassessments</div>
+        <div class="value">{{ outbox_pending }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Reassessment Strategy</div>
+        <div class="value s-1444c6e">Differential Automated Rescan</div>
+    </div>
+</div>
+<div class="s-151eca7">
+    <h3 class="s-f42fe48">Integration Outbox Telemetry</h3>
+    <p class="s-1b7191f">
+        When new critical CVEs or CISA KEV entries are ingested from external feeds, SentinelWP automatically queries the asset inventory to identify matching installed plugins, themes, and WordPress core versions. Reassessment events are enqueued in the outbox and processed with bounded retry crash recovery.
+    </p>
+</div>
+
+{% else %}
+<!-- TAB 1: FEED TELEMETRY & HEALTH (DEFAULT) -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="label">Total Records</div>
+        <div class="value">{{ stats.total_records }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Critical Vulns (24mo)</div>
+        <div class="value">{{ stats.critical_recent }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Core Vulnerabilities</div>
+        <div class="value">{{ stats.core_count }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Plugin Vulnerabilities</div>
+        <div class="value">{{ stats.plugin_count }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Popular Plugin Vulns</div>
+        <div class="value">{{ stats.popular_plugin_vuln_count }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">CISA KEV Catalog Entries</div>
+        <div class="value s-d4f3aba">{{ stats.kev_count }}</div>
+        <div class="s-627512f">Asset matches: {{ stats.asset_kev_matches | default(0) }}</div>
+    </div>
+</div>
+
+<div class="s-c47be2f">
+    <div class="s-5bd613a">
+        <div>
+            <h3 class="s-5f73ae8">Synchronization Status</h3>
+            <p class="s-56a0f81">
+                Last Sync: <strong>{% if sync_state and sync_state.last_success_at %}{{ sync_state.last_success_at }}{% else %}Never{% endif %}</strong><br>
+                Status: <span class="s-6fedee3">{% if sync_state %}{{ sync_state.status }}{% else %}Unknown{% endif %}</span>
+            </p>
+        </div>
+        <div class="s-022dbad">
+            <a href="{{ url_for('vuln_intel_dashboard', tab='database') }}" class="btn btn-secondary btn-sm">Explore Database</a>
+        </div>
+    </div>
+</div>
+
+{% if api_rows %}
+<section class="api-status" aria-labelledby="api-status-title">
+    <div class="api-status-head">
+        <h3 id="api-status-title">API status</h3>
+        {% if session.get('role') == 'admin' %}
+        <form method="POST" action="{{ url_for('vuln_intel_api_check') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary btn-sm">Check NVD key now</button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="api-status-grid">
+        {% for a in api_rows %}
+        <div class="api-card api-{{ a.state }}">
+            <div class="api-card-top">
+                <strong>{{ a.label }}</strong>
+                <span class="api-pill">{{ {'ok': 'Valid', 'invalid_key': 'Invalid key', 'rate_limited': 'Quota used up', 'missing': 'Not configured', 'unchecked': 'Not used yet', 'unreachable': 'Unreachable', 'error': 'Error'}.get(a.state, a.state) }}</span>
+            </div>
+            <dl class="api-facts">
+                <dt>Limit</dt><dd>{{ a.window }}</dd>
+                {% if a.rate_remaining is not none %}<dt>Remaining</dt><dd>{{ a.rate_remaining }}{% if a.rate_limit %} of {{ a.rate_limit }}{% endif %}{% if a.source == 'nvd' %} in the current 30 s window{% endif %}</dd>{% endif %}
+                {% if a.requests_today %}<dt>Requests today</dt><dd>{{ a.requests_today }}</dd>{% endif %}
+                {% if a.records %}<dt>Last feed</dt><dd>{{ a.records }} advisories{% if a.last_download_at %} · {{ a.last_download_at }} UTC{% endif %}</dd>{% endif %}
+                {% if a.retry_not_before %}<dt>Next download</dt><dd>after {{ a.retry_not_before }} UTC</dd>{% endif %}
+                <dt>Last answer</dt><dd>{% if a.checked_at %}{{ a.checked_at }} UTC{% if a.http_status %} · HTTP {{ a.http_status }}{% endif %}{% else %}—{% endif %}</dd>
+            </dl>
+            {% if a.message %}<p class="api-msg">{{ a.message }}</p>{% endif %}
+            {% if a.source == 'wordfence' and a.configured %}<p class="api-note">Checked on every feed download only: a separate test would use the key's download quota.</p>{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+{% if session.get('role') == 'admin' %}
+<div class="s-124b8e7">
+    <h3 class="s-5f73ae8">Feed API Credentials</h3>
+    <p class="s-2924613">
+        Configure external vulnerability intelligence API keys below.
+    </p>
+
+    <form method="POST" action="/vuln-intel/api-keys">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="s-ad4976d">
+            <div>
+                <label class="s-ad41c51">
+                    Wordfence Intelligence v3 API Key
+                </label>
+                <input class="s-0137246" type="password" name="wordfence_api_key" value="" autocomplete="off" placeholder="{{ 'Saved (' ~ wf_key ~ ') — leave blank to keep' if wf_key else 'Enter Wordfence API Key' }}">
+                {% if wf_key %}<label class="key-clear"><input type="checkbox" name="clear_wordfence" value="1"> Remove saved key</label>{% endif %}
+            </div>
+            <div>
+                <label class="s-ad41c51">
+                    NVD API Key (Optional)
+                </label>
+                <input class="s-0137246" type="password" name="nvd_api_key" value="" autocomplete="off" placeholder="{{ 'Saved (' ~ nvd_key ~ ') — leave blank to keep' if nvd_key else 'Enter NVD API Key' }}">
+                {% if nvd_key %}<label class="key-clear"><input type="checkbox" name="clear_nvd" value="1"> Remove saved key</label>{% endif %}
+            </div>
+        </div>
+        <div class="s-b5c9733">
+            <button type="submit" class="btn btn-primary btn-sm">Save API Keys</button>
+        </div>
+    </form>
+</div>
+{% endif %}
+{% endif %}
+
+{% endblock %}
