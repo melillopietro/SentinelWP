@@ -348,5 +348,4 @@ All changes to scoring logic require:
 ---
 
 **Last Updated**: October 2, 2026  
-**Version**: 3.7.0 - Enhanced  
-**Reviewed By**: Copilot Analysis Engine
+**Version**: 3.7.0 - Enhanced
